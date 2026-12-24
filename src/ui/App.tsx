@@ -97,7 +97,9 @@ export function App({ ws }: { ws: Workspace }) {
       <div class="main">
         {ws.saveError && (
           <p class="save-error" role="alert">
-            保存できていません。ブラウザの保存容量が足りない可能性があります。{' '}
+            保存できていません。{ws.store.folder
+              ? '保存フォルダに書き込めるか確認してください。'
+              : 'ブラウザの保存容量が足りない可能性があります。'}{' '}
             <button type="button" onClick={() => void ws.flush()}>もう一度保存する</button>
           </p>
         )}

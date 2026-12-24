@@ -1,0 +1,5 @@
+# GitHubが作るリリースノートの設定
+changelog:
+  exclude:
+    labels:
+      - tagpr

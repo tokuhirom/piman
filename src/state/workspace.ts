@@ -60,6 +60,8 @@ export class Workspace {
   private histories = new Map<string, History>()
   private dirty = new Set<string>()
   private saving = new Set<string>()
+  /** 保存の前後で通知が来て、まだ読み直していないパス */
+  private stale = new Set<string>()
   private timer: number | undefined
   private listeners = new Set<() => void>()
   private collapsed: Record<string, string[]>
@@ -114,9 +116,12 @@ export class Workspace {
 
   /** 保存先で起きた変更を取り込む。未保存の編集があれば、保存時に競合として扱う */
   private async pull(path: string) {
-    if (this.dirty.has(path) || this.saving.has(path)) return
+    const busy = () => this.dirty.has(path) || this.saving.has(path)
+    if (busy()) return void this.stale.add(path)
     const f = await this.store.read(path)
-    if (this.dirty.has(path)) return
+    if (busy()) return void this.stale.add(path)
+    // 自分の保存も通知されてくる。取り込み直すと履歴が消えるので、同じ版なら何もしない
+    if (f?.rev === this.saved.get(path)?.rev) return
     if (f) this.accept(path, f.content, f.rev)
     else this.forget(path)
     this.emit()
@@ -283,8 +288,21 @@ export class Workspace {
     await Promise.all([...this.dirty].map((p) => this.save(p)))
   }
 
+  /** 書きかけがなくなるまで待つ。保存に失敗したら、待たずに戻る */
+  async settle() {
+    do {
+      await this.flush()
+      if (this.saving.size) await new Promise((r) => setTimeout(r, 20))
+    } while ((this.dirty.size || this.saving.size) && !this.saveError)
+  }
+
   private async save(path: string): Promise<void> {
     if (this.saving.has(path)) return
+    await this.saveOnce(path)
+    if (!this.dirty.has(path) && this.stale.delete(path)) void this.pull(path)
+  }
+
+  private async saveOnce(path: string): Promise<void> {
     let doc = this.doc(path)
     const base = this.saved.get(path)
     let content = serializeDoc(doc)
@@ -314,7 +332,7 @@ export class Workspace {
       this.saving.delete(path)
     }
     this.emit()
-    if (this.dirty.has(path) && !this.saveError) await this.save(path)
+    if (this.dirty.has(path) && !this.saveError) await this.saveOnce(path)
   }
 
   /** どちらの内容も失わないように、自分の編集は別のメモに残し、元のファイルは相手の内容にする */
@@ -395,14 +413,14 @@ export class Workspace {
     if (!title.trim() || toFileName(title) === titleOf(path)) return path
     await this.flush()
     const to = this.freePath(dirOf(path), title, path)
-    const doc = this.doc(path)
-    const content = serializeDoc(doc)
-    const rev = await this.store.write(to, content, null)
+    await this.store.rename(path, to)
     // 同じ名前の文書が別のフォルダにあるとき、そちらへのリンクは変えない
     const links = this.list().map((d) => ({ path: d.path, root: this.relink(d.root, path, to) }))
-    await this.store.remove(path)
-    this.saved.set(to, { rev, content })
-    this.docs.set(to, { ...doc, path: to })
+    const saved = this.saved.get(path)
+    if (saved) this.saved.set(to, saved)
+    this.docs.set(to, { ...this.doc(path), path: to })
+    // 待っている間に入力された分は、新しい名前で保存する
+    if (this.dirty.has(path)) this.dirty.add(to)
     this.rememberCollapsed(this.doc(to))
     this.forget(path)
     for (const l of links) this.edit(l.path === path ? to : l.path, { root: l.root })

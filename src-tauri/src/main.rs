@@ -9,7 +9,8 @@ use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, Debouncer,
 use serde::{Deserialize, Serialize};
 use store::{Error, Listing, Store, StoredFile, is_store_path, may_be_store_dir};
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -224,6 +225,21 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     )
 }
 
+fn create_window(app: &AppHandle) -> tauri::Result<()> {
+    let config = &app.config().app.windows[0];
+    let handle = app.clone();
+    WebviewWindowBuilder::from_config(app, config)?
+        // HTMLのメモの中のリンクは、画面側では拾えない。ここで受けてブラウザで開く
+        .on_new_window(move |url, _| {
+            if matches!(url.scheme(), "http" | "https" | "mailto") {
+                let _ = handle.opener().open_url(url, None::<&str>);
+            }
+            NewWindowResponse::Deny
+        })
+        .build()?;
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -239,6 +255,8 @@ fn main() {
         .setup(|app| {
             let opened = open(app.handle())?;
             app.manage(opened);
+            // 画面はすぐにコマンドを呼ぶので、保存フォルダを開いてから作る
+            create_window(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

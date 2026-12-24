@@ -173,11 +173,11 @@ test('予定のメモは、予定IDを付けてデイリーページに保存さ
 
 test('題名を変えると、ほかの文書からのリンクも付け替わる', async ({ page }) => {
   await page.goto('/#/notes/' + encodeURIComponent('宿の候補'))
-  await page.getByLabel('題名').fill('泊まる場所')
+  await page.getByLabel('題名', { exact: true }).fill('泊まる場所')
   await page.keyboard.press('Enter')
   await expect.poll(() => file(page, 'tasks/旅行の宿を予約する.md')).toContain('[[泊まる場所]]')
   expect(await file(page, 'notes/宿の候補.md')).toBeNull()
-  await expect(page.getByLabel('題名')).toHaveValue('泊まる場所')
+  await expect(page.getByLabel('題名', { exact: true })).toHaveValue('泊まる場所')
 })
 
 test('ほかのタブの変更を取り込み、競合しても両方の内容を残す', async ({ page, context }) => {
@@ -205,4 +205,65 @@ test('javascript: のリンクは開けない', async ({ page }) => {
   await open(page, '- [x](javascript:alert%281%29)\n')
   await expect(page.locator('.content .missing')).toHaveText('x')
   await expect(page.locator('.content a')).toHaveCount(0)
+})
+
+test.describe('HTMLのメモ', () => {
+  const HTML = 'notes/調査/報告.html'
+  const put = (page: Page, files: Record<string, string>) =>
+    page.addInitScript((all) => {
+      if (localStorage.getItem('piman:started')) return
+      localStorage.setItem('piman:started', '1')
+      for (const [path, content] of Object.entries(all))
+        localStorage.setItem('piman:file:' + path, JSON.stringify({ rev: '1', content }))
+    }, files)
+
+  test('サブディレクトリのファイルも一覧と検索に出て、リンクで行き来できる', async ({ page }) => {
+    await put(page, {
+      [HTML]: '<title>x</title><style>p{color:red}</style><h1>結論</h1><p>薄型が<b>よい</b></p><a href="詳細.md">詳細へ</a><a href="#end">末尾へ</a><div style="height:3000px"></div><p id="end">終わり</p>',
+      'notes/調査/詳細.md': '- [[報告]] の補足\n- [相対](./報告.html)\n',
+    })
+    await page.goto('/#/notes')
+    await expect(page.locator('.notes li')).toHaveCount(2)
+    await expect(page.locator('.notes li', { hasText: '· HTML' })).toContainText('調査')
+    await page.getByRole('link', { name: '報告', exact: true }).click()
+    const frame = page.frameLocator('.html-view iframe')
+    await expect(frame.locator('p').first()).toHaveCSS('color', 'rgb(255, 0, 0)')
+    await frame.getByText('末尾へ').click()
+    await expect(frame.locator('#end')).toBeInViewport()
+    await expect(frame.locator('h1')).toHaveText('結論')
+    await page.goto('/#/search?q=' + encodeURIComponent('薄型がよい'))
+    await page.getByRole('link', { name: '薄型がよい' }).click()
+    await frame.getByText('詳細へ').click()
+    await expect(page.getByLabel('題名', { exact: true })).toHaveValue('詳細')
+    await page.getByRole('link', { name: '相対' }).click()
+    await expect(frame.locator('h1')).toHaveText('結論')
+  })
+
+  test('スクリプトは動かず、pimanのデータに触れない', async ({ page }) => {
+    await put(page, {
+      [HTML]:
+        '<p>本文</p><script>parent.localStorage.setItem("x","1");document.body.append("動いた")</script>' +
+        '<img src="x:" onerror="parent.localStorage.setItem(\'x\',\'1\')"><a href="javascript:parent.localStorage.setItem(\'x\',\'1\')">押す</a>',
+    })
+    await page.goto('/#/notes/' + encodeURIComponent('調査') + '/' + encodeURIComponent('報告.html'))
+    const frame = page.frameLocator('.html-view iframe')
+    await frame.getByText('押す').click()
+    await expect(frame.locator('body')).not.toContainText('動いた')
+    await expect(page.getByText('動かしていません')).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('x'))).toBeNull()
+  })
+
+  test('削除を元に戻せる。サブディレクトリのメモは、名前を変えても場所が変わらない', async ({ page }) => {
+    await put(page, { [HTML]: '<p>本文</p>', 'notes/調査/詳細.md': '- a\n', 'daily/2026-12-01.md': '- [[詳細]]\n' })
+    await page.goto('/#/notes/' + encodeURIComponent('調査') + '/' + encodeURIComponent('報告.html'))
+    await page.getByRole('button', { name: '削除' }).click()
+    await expect.poll(() => file(page, HTML)).toBeNull()
+    await page.getByRole('button', { name: '元に戻す' }).click()
+    await expect.poll(() => file(page, HTML)).toBe('<p>本文</p>')
+    await page.getByRole('link', { name: '詳細', exact: true }).click()
+    await page.getByLabel('題名', { exact: true }).fill('補足')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => file(page, 'notes/調査/補足.md')).toBe('- a\n')
+    await expect.poll(() => file(page, 'daily/2026-12-01.md')).toBe('- [[補足]]\n')
+  })
 })

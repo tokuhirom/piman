@@ -1,5 +1,15 @@
 import { timestamp, today } from '../core/dates'
-import { getMeta, parseDoc, serializeDoc, setMeta, titleOf, toFileName, type Doc } from '../core/doc'
+import {
+  folderOf,
+  getMeta,
+  isHtml,
+  parseDoc,
+  serializeDoc,
+  setMeta,
+  titleOf,
+  toFileName,
+  type Doc,
+} from '../core/doc'
 import { createNode, iterate, reconcile, update, type OutlineNode } from '../core/outline'
 import { parseSchedule, type ScheduleEvent } from '../core/schedule'
 import { toTask, type Status, type Task } from '../core/tasks'
@@ -56,6 +66,8 @@ const dirOf = (path: string) => path.split('/')[0]
 export class Workspace {
   private docs = new Map<string, Doc>()
   private schedules = new Map<string, string>()
+  /** notes/ のHTML。読むだけで、編集はしない */
+  private pages = new Map<string, string>()
   private saved = new Map<string, Saved>()
   private histories = new Map<string, History>()
   private dirty = new Set<string>()
@@ -85,7 +97,7 @@ export class Workspace {
   }
 
   private emit() {
-    const known = this.list().map((d) => d.path).join('\n')
+    const known = this.paths().join('\n')
     if (known !== this.known) {
       this.known = known
       this.linkVersion++
@@ -100,6 +112,10 @@ export class Workspace {
 
   private accept(path: string, content: string, rev: string) {
     this.saved.set(path, { rev, content })
+    if (isHtml(path)) {
+      if (dirOf(path) === 'notes') this.pages.set(path, content)
+      return
+    }
     if (!isMarkdown(path)) {
       this.schedules.set(path, content)
       return
@@ -123,7 +139,7 @@ export class Workspace {
   }
 
   private forget(path: string) {
-    for (const m of [this.docs, this.schedules, this.saved, this.histories]) m.delete(path)
+    for (const m of [this.docs, this.schedules, this.pages, this.saved, this.histories]) m.delete(path)
     this.dirty.delete(path)
   }
 
@@ -145,6 +161,12 @@ export class Workspace {
     )
   }
 
+  /** HTMLのメモ */
+  htmlNotes = () => [...this.pages].map(([path, content]) => ({ path, content }))
+  html = (path: string) => this.pages.get(path) ?? null
+
+  private paths = () => [...this.list().map((d) => d.path), ...this.pages.keys()]
+
   tasks = (): Task[] => this.list('tasks').map(toTask)
 
   schedule(date: string): { events: ScheduleEvent[]; error: boolean } {
@@ -152,14 +174,30 @@ export class Workspace {
     return src === undefined ? { events: [], error: false } : parseSchedule(src)
   }
 
-  /** [[リンク先]] を探す。名前だけならtasks、notes、dailyの順に当てる */
-  resolve(target: string): { path: string; anchor: string | null } | null {
+  /**
+   * リンク先を探す。fromはリンクを書いたファイル。
+   * 同じフォルダからの相対、data/ からのパスの順に当て、
+   * 名前だけならtasks、notes（サブディレクトリを含む）、dailyの順に探す。
+   */
+  resolve(target: string, from: string): { path: string; anchor: string | null } | null {
     const [file, anchor = null] = target.split(/#\^?/) as [string, string?]
-    const name = file.replace(/^(\.\.?\/)+/, '').replace(/\.md$/, '')
-    const candidates = name.includes('/')
-      ? [`${name}.md`]
-      : ['tasks', 'notes', 'daily'].map((d) => `${d}/${name}.md`)
-    const path = candidates.find((p) => this.exists(p))
+    if (!file) return null
+    const parts = folderOf(from).split('/')
+    for (const part of file.split('/')) {
+      if (part === '..') parts.pop()
+      else if (part !== '.') parts.push(part)
+    }
+    const hit = (base: string) =>
+      [base, `${base}.md`, `${base}.html`].find((p) => /\.(md|html?)$/i.test(p) && this.exists(p))
+    const names = file.includes('/')
+      ? []
+      : ['tasks', 'notes', 'daily'].flatMap((dir) => [
+          hit(`${dir}/${file}`),
+          ...this.paths()
+            .filter((p) => dirOf(p) === dir && (titleOf(p) === file || p.endsWith(`/${file}`)))
+            .sort(),
+        ])
+    const path = [hit(parts.join('/')), hit(file), ...names].find((p) => p !== undefined)
     return path ? { path, anchor } : null
   }
 
@@ -346,7 +384,7 @@ export class Workspace {
   // ---- ファイル操作 ----
 
   private freePath(dir: string, title: string, except?: string): string {
-    const taken = new Set(this.list().map((d) => d.path.toLowerCase()))
+    const taken = new Set(this.paths().map((p) => p.toLowerCase()))
     if (except) taken.delete(except.toLowerCase())
     const name = toFileName(title)
     let path = `${dir}/${name}.md`
@@ -394,12 +432,11 @@ export class Workspace {
   async rename(path: string, title: string): Promise<string> {
     if (!title.trim() || toFileName(title) === titleOf(path)) return path
     await this.flush()
-    const to = this.freePath(dirOf(path), title, path)
+    const to = this.freePath(folderOf(path), title, path)
     const doc = this.doc(path)
     const content = serializeDoc(doc)
     const rev = await this.store.write(to, content, null)
-    // 同じ名前の文書が別のフォルダにあるとき、そちらへのリンクは変えない
-    const links = this.list().map((d) => ({ path: d.path, root: this.relink(d.root, path, to) }))
+    const links = this.list().map((d) => ({ path: d.path, root: this.relink(d, path, to) }))
     await this.store.remove(path)
     this.saved.set(to, { rev, content })
     this.docs.set(to, { ...doc, path: to })
@@ -410,36 +447,53 @@ export class Workspace {
     return to
   }
 
-  private relink(root: OutlineNode, from: string, to: string): OutlineNode {
+  private relink(doc: Doc, from: string, to: string): OutlineNode {
+    // 同じ名前のファイルがほかにあるときは、取り違えないようにパスで書く
+    const unique = !this.paths().some((p) => p !== from && titleOf(p) === titleOf(to))
     const walk = (n: OutlineNode): OutlineNode => {
       const text = n.text.replace(/\[\[([^[\]|#\n]+)([^[\]\n]*)\]\]/g, (raw, file: string, rest: string) => {
-        if (this.resolve(file)?.path !== from) return raw
-        const name = file.includes('/') ? to.replace(/\.md$/, '') : titleOf(to)
+        if (this.resolve(file, doc.path)?.path !== from) return raw
+        const name = file.includes('/') || !unique ? to.replace(/\.md$/, '') : titleOf(to)
         return `[[${name}${rest}]]`
       })
       const children = n.children.map(walk)
       const same = text === n.text && children.every((c, i) => c === n.children[i])
       return same ? n : { ...n, text, children }
     }
-    return walk(root)
+    return walk(doc.root)
   }
 
   async remove(path: string) {
     await this.flush()
-    const doc = this.doc(path)
+    const page = this.html(path)
+    const doc = page === null ? this.doc(path) : null
     await this.store.remove(path)
     this.forget(path)
+    this.emit()
     this.notify(`「${titleOf(path)}」を削除しました。`, {
       label: '元に戻す',
-      run: () => this.put({ ...doc, path: this.freePath(dirOf(path), titleOf(path)) }),
+      run: () => {
+        if (doc) this.put({ ...doc, path: this.freePath(folderOf(path), titleOf(path)) })
+        else void this.restorePage(path, page!)
+      },
     })
+  }
+
+  private async restorePage(path: string, content: string) {
+    try {
+      this.accept(path, content, await this.store.write(path, content, null))
+      this.emit()
+    } catch (e) {
+      console.error(e)
+      this.notify(`「${titleOf(path)}」を元に戻せませんでした。`)
+    }
   }
 
   /** すべてのファイルを消して入れ替える */
   async replaceAll(files: Record<string, string>) {
     clearTimeout(this.timer)
     for (const f of await this.store.readAll()) await this.store.remove(f.path)
-    for (const p of [...this.docs.keys(), ...this.schedules.keys()]) this.forget(p)
+    for (const p of [...this.docs.keys(), ...this.schedules.keys(), ...this.pages.keys()]) this.forget(p)
     this.collapsed = {}
     localStorage.removeItem(COLLAPSED_KEY)
     this.focus = this.selection = null

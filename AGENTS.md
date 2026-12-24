@@ -21,3 +21,4 @@
 - パッケージ管理はpnpmを使います。
 - 変更したら `pnpm build`、`pnpm test`、`pnpm e2e` を通します。
 - `src/core/` は画面にも保存先にも依存させません。
+- GitHub ActionsはコミットSHAで固定し、行末のコメントに版を書きます。

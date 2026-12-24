@@ -14,3 +14,4 @@
 | [0004](0004-storage-interface.md) | 保存先を1つのインターフェースに抽象化する |
 | [0005](0005-node-id.md) | 項目のIDは、参照されるときにだけファイルに書く |
 | [0006](0006-event-notes.md) | 予定のメモはデイリーページに置く |
+| [0007](0007-pin-actions.md) | GitHub ActionsはコミットSHAで固定する |

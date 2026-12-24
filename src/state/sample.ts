@@ -44,6 +44,29 @@ export function sampleFiles(): Record<string, string> {
   - 夕食の時間が早いので、到着時刻に注意
 - 関連: [[旅行の宿を予約する]]
 `,
+    'notes/調査/キーボードの比較.html': `<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>キーボードの比較</title>
+<style>
+  body { font: 15px/1.8 sans-serif; max-width: 720px; margin: 32px auto; padding: 0 20px; color: #222; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+  th { background: #eef3f7; }
+</style>
+</head>
+<body>
+<h1>キーボードの比較</h1>
+<p>エージェントがHTMLで書いたメモの例です。元のタスクは<a href="../../tasks/キーボードを買い替える.md">キーボードを買い替える</a>。</p>
+<table>
+  <tr><th>候補</th><th>打鍵音</th><th>持ち運び</th></tr>
+  <tr><td>薄型</td><td>静か</td><td>しやすい</td></tr>
+  <tr><td>分割型</td><td>軸による</td><td>かさばる</td></tr>
+</table>
+</body>
+</html>
+`,
     'notes/アウトライナーの使い方.md': `---\ncreated: ${now}\nupdated: ${now}\n---
 
 - 基本

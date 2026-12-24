@@ -5,18 +5,20 @@ import { useWorkspace } from './context'
 
 interface Props {
   text: string
+  /** 相対リンクの起点になるファイル */
+  path: string
   onFilter: (query: string) => void
 }
 
 /** 編集していないノードの表示。data-startは、クリック位置を元の文字列の位置に直すために使う */
-export function Inline({ text, onFilter }: Props) {
+export function Inline({ text, path, onFilter }: Props) {
   const heading = /^(#{1,6}) +/.exec(text)
   const from = heading ? heading[0].length : 0
-  const body = <Tokens text={text} from={from} onFilter={onFilter} />
+  const body = <Tokens text={text} from={from} path={path} onFilter={onFilter} />
   return heading ? <strong class={`heading h${heading[1].length}`}>{body}</strong> : body
 }
 
-function Tokens({ text, from, onFilter }: Props & { from: number }) {
+function Tokens({ text, from, path, onFilter }: Props & { from: number }) {
   return (
     <>
       {tokenize(text)
@@ -27,13 +29,13 @@ function Tokens({ text, from, onFilter }: Props & { from: number }) {
             : t,
         )
         .map((t) => (
-          <TokenView key={t.start} token={t} onFilter={onFilter} />
+          <TokenView key={t.start} token={t} path={path} onFilter={onFilter} />
         ))}
     </>
   )
 }
 
-function TokenView({ token: t, onFilter }: { token: Token; onFilter: Props['onFilter'] }) {
+function TokenView({ token: t, path, onFilter }: Omit<Props, 'text'> & { token: Token }) {
   const ws = useWorkspace()
   const at = { 'data-start': t.labelStart }
   switch (t.type) {
@@ -58,7 +60,7 @@ function TokenView({ token: t, onFilter }: { token: Token; onFilter: Props['onFi
         </button>
       )
     case 'wiki': {
-      const to = ws.resolve(t.target!)
+      const to = ws.resolve(t.target!, path)
       return to ? (
         <a class="wiki" href={fileHash(to.path, to.anchor)}>
           {t.label}
@@ -83,7 +85,7 @@ function TokenView({ token: t, onFilter }: { token: Token; onFilter: Props['onFi
       } catch {
         // 不正なエスケープは、書かれたまま探す
       }
-      const to = /^[a-z]+:/i.test(local) ? null : ws.resolve(local)
+      const to = /^[a-z]+:/i.test(local) ? null : ws.resolve(local, path)
       return to ? (
         <a class="wiki" href={fileHash(to.path, to.anchor)}>
           {t.label}

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
 import { addDays, formatDate, isDate, today, weekday } from '../core/dates'
-import { serializeDoc, titleOf } from '../core/doc'
+import { folderOf, serializeDoc, titleOf } from '../core/doc'
 import { parseQuery } from '../core/filter'
 import { safeUrl } from '../core/inline'
 import { EVENT_PREFIX, eventAnchor } from '../core/markdown'
@@ -11,6 +11,7 @@ import { fileHash } from '../state/workspace'
 import { sampleFiles } from '../state/sample'
 import type { Folder } from '../storage/types'
 import { MOD, isMac, useWorkspace } from './context'
+import { HtmlView, htmlText } from './HtmlView'
 import { Outliner } from './Outliner'
 import { QuickAdd, ShelveButton, TaskSection } from './TaskParts'
 
@@ -214,9 +215,24 @@ export function TasksPage() {
   )
 }
 
+/** notes/ の下のどこにあるか。直下なら空 */
+const subfolder = (path: string) => folderOf(path).split('/').slice(1).join('/')
+
 export function NotesPage() {
   const ws = useWorkspace()
-  const notes = ws.list('notes').sort((a, b) => titleOf(a.path).localeCompare(titleOf(b.path), 'ja'))
+  const lines = (l: string[]) => l.filter(Boolean).slice(0, 3).join(' / ')
+  const notes = [
+    ...ws.list('notes').map(({ path, root }) => ({
+      path,
+      html: false,
+      preview: lines(root.children.map((c) => c.text.split('\n')[0])),
+    })),
+    ...ws.htmlNotes().map(({ path, content }) => ({
+      path,
+      html: true,
+      preview: lines(htmlText(content)),
+    })),
+  ].sort((a, b) => titleOf(a.path).localeCompare(titleOf(b.path), 'ja'))
   return (
     <div class="page">
       <header class="page-head"><h1>メモ</h1></header>
@@ -228,8 +244,9 @@ export function NotesPage() {
         <ul class="notes">
           {notes.map((n) => (
             <li key={n.path}>
-              <a href={fileHash(n.path)}>{titleOf(n.path)}</a>
-              <p>{n.root.children.map((c) => c.text.split('\n')[0]).filter(Boolean).slice(0, 3).join(' / ')}</p>
+              <a href={fileHash(n.path)}>{titleOf(n.path)}</a>{' '}
+              <small>{[subfolder(n.path), n.html && 'HTML'].filter(Boolean).join(' · ')}</small>
+              <p>{n.preview}</p>
             </li>
           ))}
         </ul>
@@ -325,6 +342,17 @@ export function FilePage({ path, zoom }: { path: string; zoom: string | null }) 
     await ws.remove(path)
     location.hash = isTask ? '#/tasks' : '#/notes'
   }
+  const html = ws.html(path)
+  if (html !== null)
+    return (
+      <div class="page html-page">
+        <header class="page-head">
+          <h1>{titleOf(path)}</h1>
+          <button type="button" class="quiet danger" onClick={remove}>削除</button>
+        </header>
+        <HtmlView path={path} content={html} />
+      </div>
+    )
   return (
     <div class="page">
       <header class="page-head">
@@ -349,18 +377,26 @@ export function SearchPage({ initial }: { initial: string }) {
   const [query, setQuery] = useState(initial)
   const test = parseQuery(query)
   const groups = test
-    ? ws
-        .list()
-        .map((doc) => ({
-          doc,
-          title: test(createNode(titleOf(doc.path))),
-          nodes: [...iterate(doc.root)].filter(test),
-        }))
-        .filter((g) => g.title || g.nodes.length)
-        .sort((a, b) => Number(b.title) - Number(a.title) || b.doc.path.localeCompare(a.doc.path))
+    ? [
+        ...ws.list().map(({ path, root }) => ({
+          path,
+          hits: [...iterate(root)]
+            .filter(test)
+            .map((n) => ({ key: n.id, text: n.text, zoom: n.anchor ?? n.id })),
+        })),
+        ...ws.htmlNotes().map(({ path, content }) => ({
+          path,
+          hits: htmlText(content)
+            .map((text, i) => ({ key: String(i), text, zoom: null }))
+            .filter((l) => test(createNode(l.text))),
+        })),
+      ]
+        .map((g) => ({ ...g, title: test(createNode(titleOf(g.path))) }))
+        .filter((g) => g.title || g.hits.length)
+        .sort((a, b) => Number(b.title) - Number(a.title) || b.path.localeCompare(a.path))
     : []
   let left = RESULT_LIMIT
-  const total = groups.reduce((n, g) => n + g.nodes.length, 0)
+  const total = groups.reduce((n, g) => n + g.hits.length, 0)
   return (
     <div class="page">
       <header class="page-head"><h1>検索</h1></header>
@@ -384,19 +420,19 @@ export function SearchPage({ initial }: { initial: string }) {
       />
       {test && !groups.length && <p class="empty">見つかりませんでした。</p>}
       {total > RESULT_LIMIT && <p class="empty">{total}件のうち、先頭の{RESULT_LIMIT}件を表示しています。</p>}
-      {groups.map(({ doc, nodes }) => {
-        const shown = nodes.slice(0, left)
+      {groups.map(({ path, hits }) => {
+        const shown = hits.slice(0, left)
         left -= shown.length
-        const title = titleOf(doc.path)
+        const title = titleOf(path)
         return (
-          <section class="result" key={doc.path}>
+          <section class="result" key={path}>
             <h2>
-              <a href={fileHash(doc.path)}>{isDate(title) ? formatDate(title) : title}</a>{' '}
-              <small>{DIR_LABEL[doc.path.split('/')[0]]}</small>
+              <a href={fileHash(path)}>{isDate(title) ? formatDate(title) : title}</a>{' '}
+              <small>{DIR_LABEL[path.split('/')[0]]}</small>
             </h2>
             <ul>
               {shown.map((n) => (
-                <li key={n.id}><a href={fileHash(doc.path, n.anchor ?? n.id)}>{n.text}</a></li>
+                <li key={n.key}><a href={fileHash(path, n.zoom)}>{n.text}</a></li>
               ))}
             </ul>
           </section>
@@ -443,7 +479,7 @@ export function FolderStorage({ folder }: { folder: Folder }) {
   return (
     <>
       <p>
-        データはこのMacの <code>{folder.path}</code> に、MarkdownとJSONのファイルとして保存されます。
+        データはこのMacの <code>{folder.path}</code> に、ファイルとして保存されます。
         ほかのアプリやエージェントが書き換えると、自動で取り込みます。
       </p>
       <p>

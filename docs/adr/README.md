@@ -15,3 +15,6 @@
 | [0005](0005-node-id.md) | 項目のIDは、参照されるときにだけファイルに書く |
 | [0006](0006-event-notes.md) | 予定のメモはデイリーページに置く |
 | [0007](0007-pin-actions.md) | GitHub ActionsはコミットSHAで固定する |
+| [0008](0008-html-notes.md) | メモのHTMLは、スクリプトを動かさずに表示する |
+| [0009](0009-mac-app-with-tauri.md) | Mac版アプリはTauriで包み、ファイルの操作はRustで行う |
+| [0010](0010-release-with-tagpr.md) | tagprでリリースし、dmgをGitHub Releasesで配る |

@@ -4,7 +4,7 @@
 
 データはすべてプレーンなMarkdown / JSONファイルとして持ちます。人間はアウトライナーで、AIエージェントはファイルを直接、同じデータを読み書きします。
 
-> **状態: Web版が動きます。Mac版アプリは最初のリリースの準備中です。** ウィジェットはまだありません。「（案）」と付いた箇所は未確定です。
+> **状態: Web版とMac版アプリが動きます。** ウィジェットはまだありません。「（案）」と付いた箇所は未確定です。
 
 Web版: https://tokuhirom.github.io/piman/ （データはお使いのブラウザの中にだけ保存されます）
 
@@ -192,6 +192,7 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 ### アプリ版のリリース
 
 `main` に入るたびに、[tagpr](https://github.com/Songmu/tagpr) がリリース用のPRを作るか更新します。マージすると、タグを付け、dmgをビルドして、GitHub Releasesに公開します。
+リリース用のPRのCIは、PRの画面で「Approve and run workflows」を押すと動きます。`test` が通るまでマージできません。
 上がるのは末尾の番号です。変えたいときは、リリース用のPRに `tagpr:minor` か `tagpr:major` のラベルを付けるか、そのPRの `package.json` を書き換えます。
 
 | 場所 | 内容 |

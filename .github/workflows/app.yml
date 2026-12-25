@@ -23,7 +23,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Armのランナーは空きが少なく割り当てられないので、Intelを使う。アプリは両方のCPU向けに作る
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

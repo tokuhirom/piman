@@ -302,6 +302,63 @@ test.describe('HTMLのメモ', () => {
   })
 })
 
+test.describe('ホーム画面に追加', () => {
+  test('インストールできる条件を満たし、オフラインでも開いて編集できる', async ({ page, context }) => {
+    await page.goto('/')
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    const cdp = await context.newCDPSession(page)
+    const { errors } = await cdp.send('Page.getAppManifest')
+    expect(errors).toEqual([])
+    const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors')
+    // テストのブラウザはシークレットモードなので、それ以外の理由がないことを見る
+    expect(installabilityErrors.filter((e) => e.errorId !== 'in-incognito')).toEqual([])
+
+    await context.setOffline(true)
+    await page.goto('/#/tasks')
+    await page.reload()
+    await page.getByPlaceholder('タスクを追加').fill('圏外で書いた')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => file(page, 'tasks/圏外で書いた.md')).not.toBeNull()
+    await page.reload()
+    await expect(page.locator('.task', { hasText: '圏外で書いた' })).toBeVisible()
+  })
+
+  test('新しい版を公開すると、次に開いたときに切り替わり、古いファイルは消える', async ({ page, context }) => {
+    await page.goto('/')
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    const cached = () =>
+      page.evaluate(async () => (await (await caches.open('piman-v1')).keys()).map((r) => new URL(r.url).pathname))
+    expect((await cached()).filter((p) => p.endsWith('.js'))).not.toEqual([])
+    await context.route('**/*', async (route) => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname === '/')
+        return route.fulfill({
+          contentType: 'text/html; charset=utf-8',
+          body: '<title>新しい版</title><script src="./assets/new.js"></script>',
+        })
+      if (pathname === '/assets/new.js') return route.fulfill({ contentType: 'text/javascript', body: '' })
+      return route.fallback()
+    })
+    await page.reload()
+    await expect(page).toHaveTitle('新しい版')
+    await expect.poll(async () => (await cached()).filter((p) => p.startsWith('/assets/'))).toEqual(['/assets/new.js'])
+  })
+
+  test('「使い方」のボタンから追加でき、使えないブラウザでは手順を示す', async ({ page }) => {
+    await page.goto('/#/help')
+    await expect(page.getByText('ブラウザのメニューから')).toBeVisible()
+    await page.evaluate(() => {
+      const e = Object.assign(new Event('beforeinstallprompt'), {
+        prompt: async () => void document.body.setAttribute('data-prompted', '1'),
+      })
+      window.dispatchEvent(e)
+    })
+    await page.getByRole('button', { name: 'ホーム画面に追加する' }).click()
+    await expect(page.locator('body')).toHaveAttribute('data-prompted', '1')
+    await expect(page.getByText('ブラウザのメニューから')).toBeVisible()
+  })
+})
+
 test.describe('スマホでの入力', () => {
   test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })
   const bar = (page: Page, name: string) =>

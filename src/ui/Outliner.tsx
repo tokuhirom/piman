@@ -191,7 +191,7 @@ class Controller {
     this.commit(
       O.patch(this.root, id, { text: `[[${titleOf(path)}]]`, checked: null, children: [] }),
     )
-    this.ws.notify(`「${titleOf(path)}」をinboxに入れました。`, {
+    this.ws.notify(`「${titleOf(path)}」をタスクにしました。`, {
       label: '開く',
       run: () => (location.hash = fileHash(path)),
     })

@@ -8,12 +8,12 @@ export function sampleFiles(): Record<string, string> {
   const now = timestamp()
   const id = (n: number) => `${t.replace(/-/g, '')}-sample${n}`
   const task = (n: number, meta: string, body: string) =>
-    `---\nid: ${id(n)}\n${meta}\ncreated: ${now}\nupdated: ${now}\n---\n\n${body}\n`
+    `---\ntask_id: ${id(n)}\n${meta}\ncreated: ${now}\nmodified: ${now}\n---\n\n${body}\n`
 
   return {
     'tasks/発表資料を仕上げる.md': task(
       1,
-      `status: doing\ndue: ${d(2)}`,
+      `status: in-progress\ndue_date: ${d(2)}\ntags: [仕事]`,
       `- やること
   - [x] 構成を決める
   - [ ] デモの手順を書く
@@ -23,20 +23,20 @@ export function sampleFiles(): Record<string, string> {
     ),
     'tasks/旅行の宿を予約する.md': task(
       2,
-      `status: shelved\nreview: ${t}`,
-      `- 棚上げした理由
+      `status: on-hold\nreview_date: ${t}\nwaiting_for: 日程が決まる\ntags: [旅行]`,
+      `- 保留した理由
   - 日程が決まるまで動けない
 - 候補は [[宿の候補]] にまとめてある`,
     ),
     'tasks/キーボードを買い替える.md': task(
       3,
-      `status: shelved\nreview: ${d(14)}`,
+      `status: planned\nreview_date: ${d(14)}`,
       `- 急がないので、次のセールまで待つ`,
     ),
-    'tasks/歯医者の予約を取る.md': task(4, 'status: inbox', `- 平日の夕方がよい`),
-    'tasks/READMEの図を直す.md': task(5, 'status: inbox', `- [ ] 矢印の向きが逆 #piman`),
+    'tasks/歯医者の予約を取る.md': task(4, 'status: icebox\ncontexts: [電話]', `- 平日の夕方がよい`),
+    'tasks/READMEの図を直す.md': task(5, 'status: icebox', `- [ ] 矢印の向きが逆 #piman`),
     'tasks/バックアップを確認する.md': task(6, 'status: done', `- 復元できることまで確認した`),
-    'notes/宿の候補.md': `---\ncreated: ${now}\nupdated: ${now}\n---
+    'notes/宿の候補.md': `---\ncreated: ${now}\nmodified: ${now}\n---
 
 - 駅の近く #旅行
   - 荷物を預けられる
@@ -67,7 +67,7 @@ export function sampleFiles(): Record<string, string> {
 </body>
 </html>
 `,
-    'notes/アウトライナーの使い方.md': `---\ncreated: ${now}\nupdated: ${now}\n---
+    'notes/アウトライナーの使い方.md': `---\ncreated: ${now}\nmodified: ${now}\n---
 
 - 基本
   - Enterで次の行、Tabで字下げ、Shift+Tabで戻す

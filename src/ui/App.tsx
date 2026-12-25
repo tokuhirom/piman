@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { isDate, today } from '../core/dates'
 import { titleOf } from '../core/doc'
+import { isUnsorted } from '../core/tasks'
 import type { Workspace } from '../state/workspace'
 import { isImeKey, modKey, MOD, useChanges, WorkspaceContext } from './context'
 import { DailyPage, FilePage, HelpPage, NotesPage, SearchPage, TasksPage } from './Pages'
@@ -77,7 +78,7 @@ export function App({ ws }: { ws: Workspace }) {
     document.title = `${title} - piman`
   }, [title])
 
-  const count = ws.tasks().filter((t) => t.status === 'inbox').length
+  const count = ws.tasks().filter(isUnsorted).length
   const link = (to: string, label: string, active: boolean, extra?: preact.ComponentChildren) => (
     <a href={to} aria-current={active ? 'page' : undefined}>
       <span>{label}</span>
@@ -89,7 +90,7 @@ export function App({ ws }: { ws: Workspace }) {
       <nav class="side" aria-label="メニュー">
         <strong class="brand">piman</strong>
         {link('#/', '今日', !['tasks', 'notes', 'search', 'help'].includes(view))}
-        {link('#/tasks', 'タスク', view === 'tasks', count > 0 && <small title="inboxの件数">{count}</small>)}
+        {link('#/tasks', 'タスク', view === 'tasks', count > 0 && <small title="未仕分けの件数">{count}</small>)}
         {link('#/notes', 'メモ', view === 'notes')}
         {link('#/search', '検索', view === 'search', <kbd>{MOD}K</kbd>)}
         {link('#/help', '使い方', view === 'help')}

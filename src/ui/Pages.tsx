@@ -1,19 +1,30 @@
 import { useState } from 'preact/hooks'
 import { addDays, formatDate, isDate, today, weekday } from '../core/dates'
-import { folderOf, serializeDoc, titleOf } from '../core/doc'
+import { folderOf, serializeDoc, setMetaList, titleOf } from '../core/doc'
 import { parseQuery } from '../core/filter'
 import { safeUrl } from '../core/inline'
 import { EVENT_PREFIX, eventAnchor } from '../core/markdown'
 import { createNode, find, insert, iterate, locate, type OutlineNode } from '../core/outline'
 import type { ScheduleEvent } from '../core/schedule'
-import { dailyTasks, STATUSES, STATUS_LABEL, toTask, type Status, type Task } from '../core/tasks'
+import {
+  DUE_SOON_DAYS,
+  dailyTasks,
+  isUnsorted,
+  needsReviewDate,
+  STATUSES,
+  STATUS_LABEL,
+  taskSearchText,
+  toTask,
+  type Status,
+  type Task,
+} from '../core/tasks'
 import { fileHash } from '../state/workspace'
 import { sampleFiles } from '../state/sample'
 import type { Folder } from '../storage/types'
 import { MOD, isMac, useWorkspace } from './context'
 import { HtmlView, htmlText } from './HtmlView'
 import { Outliner } from './Outliner'
-import { QuickAdd, ShelveButton, TaskSection } from './TaskParts'
+import { LaterButton, QuickAdd, TaskSection } from './TaskParts'
 
 const dailyPath = (date: string) => `daily/${date}.md`
 
@@ -172,13 +183,13 @@ export function DailyPage({ date, zoom }: { date: string; zoom: string | null })
           <TaskSection
             title="締め切り・見直し"
             tasks={tasks.attention}
-            empty={date === now ? '3日以内の締め切りも、見直しもありません。' : undefined}
+            empty={date === now ? `${DUE_SOON_DAYS}日以内の締め切りも、見直しもありません。` : undefined}
           />
           <TaskSection title="実行中" tasks={tasks.doing} />
           {date === now && (
             <>
-              <TaskSection title="inbox" tasks={tasks.inbox} empty="inboxは空です。" />
-              <QuickAdd placeholder="inboxに入れる" onAdd={(t) => ws.createTask(t)} />
+              <TaskSection title="未仕分け" tasks={tasks.unsorted} empty="未仕分けのタスクはありません。" />
+              <QuickAdd placeholder="タスクを追加" onAdd={(t) => ws.createTask(t)} />
             </>
           )}
         </aside>
@@ -193,24 +204,33 @@ export function TasksPage() {
   const of = (s: string) => tasks.filter((t) => t.status === s)
   const byDue = (a: Task, b: Task) => (a.due ?? '9999').localeCompare(b.due ?? '9999')
   const other = tasks.filter((t) => !(STATUSES as readonly string[]).includes(t.status))
-  const done = of('done').sort((a, b) => b.updated.localeCompare(a.updated))
+  const byReview = (a: Task, b: Task) => (a.review ?? '').localeCompare(b.review ?? '')
+  const closed = (s: Status) => of(s).sort((a, b) => b.modified.localeCompare(a.modified))
+  const icebox = of('icebox')
   return (
     <div class="page">
       <header class="page-head"><h1>タスク</h1></header>
-      <QuickAdd placeholder="inboxに入れる" onAdd={(t) => ws.createTask(t)} />
-      <TaskSection title="実行中" tasks={of('doing').sort(byDue)} empty="実行中のタスクはありません。" />
-      <TaskSection title="inbox" tasks={of('inbox').sort(byDue)} empty="inboxは空です。" />
+      <QuickAdd placeholder="タスクを追加" onAdd={(t) => ws.createTask(t)} />
+      <TaskSection title="実行中" tasks={of('in-progress').sort(byDue)} empty="実行中のタスクはありません。" />
+      <TaskSection title="未仕分け" tasks={icebox.filter(isUnsorted).sort(byDue)} />
+      <TaskSection title={STATUS_LABEL.planned} tasks={of('planned').sort(byReview)} />
+      <TaskSection title={STATUS_LABEL['on-hold']} tasks={of('on-hold').sort(byReview)} />
       <TaskSection
-        title="棚上げ"
-        tasks={of('shelved').sort((a, b) => (a.review ?? '').localeCompare(b.review ?? ''))}
+        title={STATUS_LABEL.icebox}
+        tasks={icebox.filter((t) => !isUnsorted(t)).sort(byReview)}
       />
       <TaskSection title="その他の状態" tasks={other} />
-      {done.length > 0 && (
-        <details>
-          <summary>完了 {done.length}</summary>
-          <TaskSection title="" tasks={done} />
-        </details>
-      )}
+      {(['done', 'cancelled'] as const).map((s) => {
+        const list = closed(s)
+        return (
+          list.length > 0 && (
+            <details key={s}>
+              <summary>{STATUS_LABEL[s]} {list.length}</summary>
+              <TaskSection title="" tasks={list} />
+            </details>
+          )
+        )
+      })}
     </div>
   )
 }
@@ -297,24 +317,41 @@ function TaskMeta({ path }: { path: string }) {
       onChange={(e) => {
         const { value } = e.currentTarget
         if (value && !isDate(value)) return
-        // 棚上げ中の見直し日は消せない
-        if (!value && key === 'review') e.currentTarget.value = task.review ?? ''
-        else ws.setTaskMeta(path, { [key]: value || null })
+        // 着手待ちと保留の見直し日は消せない
+        if (!value && key === 'review' && needsReviewDate(task.status))
+          e.currentTarget.value = task.review ?? ''
+        else ws.setTaskMeta(path, { [`${key}_date`]: value || null })
       }}
     />
+  )
+  const list = (key: 'tags' | 'contexts', label: string) => (
+    <label>
+      {label}{' '}
+      <input
+        class="list-input"
+        key={task[key].join()}
+        defaultValue={task[key].join(', ')}
+        placeholder="カンマ区切り"
+        onChange={(e) => {
+          const items = e.currentTarget.value.split(/[,、]/).map((s) => s.trim().replace(/^[#@]/, ''))
+          const meta = setMetaList(ws.doc(path).meta, key, [...new Set(items.filter(Boolean))])
+          ws.edit(path, { meta })
+        }}
+      />
+    </label>
   )
   return (
     <div class="task-meta">
       <div class="status" role="group" aria-label="状態">
         {STATUSES.map((s: Status) =>
-          s === 'shelved' && task.status !== s ? (
-            <ShelveButton key={s} task={task} />
+          needsReviewDate(s) && task.status !== s ? (
+            <LaterButton key={s} task={task} status={s} label={STATUS_LABEL[s]} />
           ) : (
             <button
               type="button"
               key={s}
               aria-pressed={task.status === s}
-              onClick={() => task.status !== s && ws.setTaskMeta(path, { status: s, review: null })}
+              onClick={() => task.status !== s && ws.setTaskMeta(path, { status: s, review_date: null })}
             >
               {STATUS_LABEL[s]}
             </button>
@@ -323,7 +360,24 @@ function TaskMeta({ path }: { path: string }) {
         {!known && <span class="unknown">{task.status}</span>}
       </div>
       <label>締め切り {date('due')}</label>
-      {task.status === 'shelved' && <label>見直し日 {date('review')}</label>}
+      {(needsReviewDate(task.status) || task.status === 'icebox') && (
+        <label>見直し日 {date('review')}</label>
+      )}
+      {task.status === 'on-hold' && (
+        <label>
+          待っていること{' '}
+          <input
+            class="list-input"
+            key={task.waitingFor}
+            defaultValue={task.waitingFor ?? ''}
+            onChange={(e) =>
+              ws.setTaskMeta(path, { waiting_for: e.currentTarget.value.trim() || null })
+            }
+          />
+        </label>
+      )}
+      {list('tags', 'タグ')}
+      {list('contexts', 'コンテキスト')}
     </div>
   )
 }
@@ -378,20 +432,22 @@ export function SearchPage({ initial }: { initial: string }) {
   const test = parseQuery(query)
   const groups = test
     ? [
-        ...ws.list().map(({ path, root }) => ({
-          path,
-          hits: [...iterate(root)]
+        ...ws.list().map((doc) => ({
+          path: doc.path,
+          head: doc.path.startsWith('tasks/') ? taskSearchText(toTask(doc)) : titleOf(doc.path),
+          hits: [...iterate(doc.root)]
             .filter(test)
             .map((n) => ({ key: n.id, text: n.text, zoom: n.anchor ?? n.id })),
         })),
         ...ws.htmlNotes().map(({ path, content }) => ({
           path,
+          head: titleOf(path),
           hits: htmlText(content)
             .map((text, i) => ({ key: String(i), text, zoom: null }))
             .filter((l) => test(createNode(l.text))),
         })),
       ]
-        .map((g) => ({ ...g, title: test(createNode(titleOf(g.path))) }))
+        .map((g) => ({ ...g, title: test(createNode(g.head)) }))
         .filter((g) => g.title || g.hits.length)
         .sort((a, b) => Number(b.title) - Number(a.title) || b.path.localeCompare(a.path))
     : []

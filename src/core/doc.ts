@@ -39,7 +39,10 @@ export function serializeDoc(doc: Doc): string {
 export function getMeta(meta: Meta, key: string): string | null {
   const raw = meta.find((e) => e.key === key)?.raw
   if (raw === undefined) return null
-  const value = raw.slice(raw.indexOf(':') + 1).trim()
+  return scalar(raw.slice(raw.indexOf(':') + 1).trim())
+}
+
+function scalar(value: string): string | null {
   const quoted = /^"((?:[^"\\]|\\.)*)"|^'((?:[^']|'')*)'/.exec(value)
   if (quoted) {
     return quoted[1] !== undefined
@@ -51,13 +54,41 @@ export function getMeta(meta: Meta, key: string): string | null {
 
 /** nullを渡すと項目を消す */
 export function setMeta(meta: Meta, key: string, value: string | null): Meta {
-  const rest = meta.filter((e) => e.key !== key)
-  if (value === null) return rest
-  const safe = /^[\w.+:-]+$/.test(value) ? value : JSON.stringify(value)
-  const entry = { key, raw: `${key}: ${safe}` }
-  return meta.some((e) => e.key === key)
-    ? meta.map((e) => (e.key === key ? entry : e))
-    : [...meta, entry]
+  if (value === null) return replace(meta, key, null)
+  return replace(meta, key, /^[\w.+:-]+$/.test(value) ? value : JSON.stringify(value))
+}
+
+function replace(meta: Meta, key: string, yaml: string | null): Meta {
+  const line = yaml === null ? [] : [{ key, raw: `${key}: ${yaml}` }]
+  if (!meta.some((e) => e.key === key)) return [...meta, ...line]
+  return meta.flatMap((e) => {
+    if (e.key !== key) return [e]
+    // 項目の下に書かれたコメントは、値を変えても残す
+    const comments = e.raw.split('\n').slice(1).filter((l) => l.startsWith('#'))
+    return [...line, ...comments.map((raw) => ({ key: null, raw }))]
+  })
+}
+
+/** 文字列1つ、[a, b]、「- a」の並びのどれで書かれていても、リストとして読む */
+export function getMetaList(meta: Meta, key: string): string[] {
+  const raw = meta.find((e) => e.key === key)?.raw
+  if (raw === undefined) return []
+  const [first, ...rest] = raw.split('\n')
+  const value = first.slice(first.indexOf(':') + 1).trim()
+  let items = [value]
+  if (value.startsWith('[')) {
+    const flow = [value, ...rest].join(' ')
+    items = flow.slice(1, flow.lastIndexOf(']')).match(/\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^,]+)/g) ?? []
+  } else if (!value || value.startsWith('#')) {
+    items = rest.flatMap((l) => /^\s*-\s+(.*)$/.exec(l)?.[1] ?? [])
+  }
+  return items.map((i) => scalar(i.trim()) ?? '').filter(Boolean)
+}
+
+export function setMetaList(meta: Meta, key: string, items: string[]): Meta {
+  if (!items.length) return replace(meta, key, null)
+  const quote = (s: string) => (/^[\p{L}_][\p{L}\p{N}_/.-]*$/u.test(s) ? s : JSON.stringify(s))
+  return replace(meta, key, `[${items.map(quote).join(', ')}]`)
 }
 
 export const isHtml = (path: string) => /\.html?$/i.test(path)

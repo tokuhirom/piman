@@ -349,7 +349,7 @@ export class Workspace {
       return
     }
     if (dirOf(path) === 'tasks' || dirOf(path) === 'notes') {
-      doc = { ...doc, meta: setMeta(doc.meta, 'updated', timestamp()) }
+      doc = { ...doc, meta: setMeta(doc.meta, 'modified', timestamp()) }
       this.docs.set(path, doc)
       content = serializeDoc(doc)
     }
@@ -415,16 +415,16 @@ export class Workspace {
     const now = timestamp()
     const id = `${today().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 8)}`
     return this.create('tasks', title, init.children, [
-      ['id', id],
-      ['status', init.status ?? 'inbox'],
+      ['task_id', id],
+      ['status', init.status ?? 'icebox'],
       ['created', now],
-      ['updated', now],
+      ['modified', now],
     ])
   }
 
   createNote(title: string): string {
     const now = timestamp()
-    return this.create('notes', title, [], [['created', now], ['updated', now]])
+    return this.create('notes', title, [], [['created', now], ['modified', now]])
   }
 
   private create(dir: string, title: string, children: OutlineNode[] = [], meta: [string, string][]) {

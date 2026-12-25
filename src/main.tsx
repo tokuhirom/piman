@@ -1,5 +1,6 @@
 import { isTauri } from '@tauri-apps/api/core'
 import { render } from 'preact'
+import { startPwa } from './pwa'
 import { sampleFiles } from './state/sample'
 import { Workspace } from './state/workspace'
 import { LocalStore } from './storage/local'
@@ -9,6 +10,7 @@ import './style.css'
 const STARTED_KEY = 'piman:started'
 
 async function startWeb(root: HTMLElement) {
+  startPwa()
   const ws = new Workspace(new LocalStore())
   await ws.load()
   // 全部消したあとにサンプルが復活しないように、最初の1回だけ入れる

@@ -125,3 +125,11 @@ test('保存フォルダを表示し、サンプルデータへの入れ替え�
   await expect(page.getByText('/Users/me/piman')).toBeVisible()
   await expect(page.getByRole('button', { name: /サンプル/ })).toHaveCount(0)
 })
+
+test('アプリ版では、ホーム画面への追加もService Workerも使わない', async ({ page }) => {
+  await open(page, {})
+  await page.goto('/#/help')
+  await expect(page.getByRole('heading', { name: '保存先' })).toBeVisible()
+  await expect(page.getByText('ホーム画面に追加')).toHaveCount(0)
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0)
+})

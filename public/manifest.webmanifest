@@ -1,0 +1,21 @@
+{
+  "name": "piman",
+  "short_name": "piman",
+  "description": "タスク管理と簡単な日記をまとめたアウトライナー",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#f2f5f7",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "今日", "url": "./#/" },
+    { "name": "タスク", "url": "./#/tasks" },
+    { "name": "検索", "url": "./#/search" }
+  ]
+}

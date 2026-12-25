@@ -8,6 +8,15 @@
 
 Web版: https://tokuhirom.github.io/piman/ （データはお使いのブラウザの中にだけ保存されます）
 
+## Web版をホーム画面に追加する
+
+スマートフォンやパソコンのブラウザで、アプリのように単独の画面で開けます。一度開けば、オフラインでも使えます。
+
+- Androidやパソコンのブラウザ（Chrome、Edgeなど）: アプリの「使い方」にある「ホーム画面に追加する」か、ブラウザのメニューから追加する
+- iPhone、iPad: Safariの共有ボタンから「ホーム画面に追加」を選ぶ
+
+データは端末ごと、ブラウザごとに別で、同期はしません。iPhoneとiPadでは、追加したアプリのデータはSafariとも別になります。
+
 ## Mac版アプリを入れる
 
 macOS 14.5以降で動きます。Apple SiliconとIntelの両方に対応しています。
@@ -201,6 +210,7 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 | `src/storage/` | 保存先の抽象と、localStorage、実ファイル（Tauri経由）での実装 |
 | `src/state/` | 編集中の状態、履歴、保存と競合の処理 |
 | `src/ui/` | 画面 |
+| `public/` | Web版をホーム画面に追加するためのマニフェスト、アイコン、Service Worker |
 | `src-tauri/` | アプリ版の外側。ファイルの読み書きと監視、ウィンドウ、メニュー |
 
 決定したことは [docs/adr/](docs/adr/) に記録しています。

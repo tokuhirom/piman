@@ -15,7 +15,8 @@
   background: var(--bg);
 }
 * { box-sizing: border-box; }
-body { margin: 0; }
+/* --edit-bar は、操作バーと画面キーボードが下から隠す高さ */
+body { margin: 0; padding-bottom: var(--edit-bar, 0); }
 #app { display: grid; grid-template-columns: 176px minmax(0, 1fr); min-height: 100vh; }
 a { color: var(--accent); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 button, input { font: inherit; color: inherit; }
@@ -119,6 +120,14 @@ h2 { font-size: 14px; margin: 28px 0 6px; }
 .drop-inside::before { left: 62px; }
 .dragging, .dragging * { cursor: grabbing !important; user-select: none; }
 
+.edit-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: none;
+  background: var(--side); border-top: 1px solid var(--line); touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.edit-bar button { flex: 1; height: 46px; border: 0; border-radius: 0; padding: 0; display: grid; place-items: center; }
+.edit-bar button[aria-disabled='true'] { opacity: .3; }
+.edit-bar svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 /* 予定とタスク */
 .events, .tasks, .notes, .result ul { list-style: none; padding: 0; margin: 0; }
 .event { display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); }
@@ -183,7 +192,7 @@ summary { cursor: pointer; }
 .popover > input { margin: 4px 10px; }
 .popover-title { margin: 4px 10px; font-weight: 600; }
 .menu-date { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
-.notices { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 32px); }
+.notices { position: fixed; bottom: calc(20px + var(--edit-bar, 0px)); left: 50%; transform: translateX(-50%); z-index: 20; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 32px); }
 .notices > div { background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 14px; }
 .notices button { border: 0; padding: 0 4px; margin-left: 8px; font-weight: 600; }
 .notices button:hover { background: none; text-decoration: underline; }
@@ -205,5 +214,8 @@ summary { cursor: pointer; }
 @media (hover: none) {
   .more, .row > .fold { opacity: 1; }
   .editing textarea, input { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .edit-bar { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

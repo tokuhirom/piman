@@ -301,3 +301,91 @@ test.describe('HTMLのメモ', () => {
     await expect.poll(() => file(page, 'daily/2026-12-01.md')).toBe('- [[補足]]\n')
   })
 })
+
+test.describe('スマホでの入力', () => {
+  test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true })
+  const bar = (page: Page, name: string) =>
+    page.getByRole('toolbar', { name: '項目の操作' }).getByRole('button', { name })
+
+  /** Androidのキーボードのように、キーの種類が分からないkeydownに続けて編集を起こす */
+  async function softKey(page: Page, key: 'Enter' | 'Backspace') {
+    const cdp = await page.context().newCDPSession(page)
+    const base = { key: 'Unidentified', windowsVirtualKeyCode: 229 }
+    if (key === 'Enter') await cdp.send('Input.dispatchKeyEvent', { ...base, type: 'keyDown', text: '\r' })
+    else await cdp.send('Input.dispatchKeyEvent', { ...base, type: 'rawKeyDown', commands: ['deleteBackward'] })
+    await cdp.send('Input.dispatchKeyEvent', { ...base, type: 'keyUp' })
+  }
+
+  test('操作バーで階層と順番を変えられ、フォーカスは外れない', async ({ page }) => {
+    await open(page, '- a\n- b\n- c\n')
+    await expect(page.getByRole('toolbar')).toHaveCount(0)
+    await row(page, 'c').locator('.content').tap()
+    await bar(page, '字下げ').tap()
+    await expectBody(page, '- a\n- b\n  - c\n')
+    await expect(page.locator('textarea')).toBeFocused()
+    // 動かせない向きのボタンを押しても、何も変わらず編集が続く
+    await expect(bar(page, '字下げ')).toHaveAttribute('aria-disabled', 'true')
+    await bar(page, '字下げ').tap({ force: true })
+    await expect(page.locator('textarea')).toBeFocused()
+    await bar(page, '字上げ').tap()
+    await bar(page, '上へ移動').tap()
+    await expectBody(page, '- a\n- c\n- b\n')
+    await bar(page, '下へ移動').tap()
+    await page.keyboard.type('d')
+    await expectBody(page, '- a\n- b\n- cd\n')
+  })
+
+  test('変換中に操作バーを押しても、打った文字は残る', async ({ page }) => {
+    await open(page, '- a\n- b\n')
+    await row(page, 'b').locator('.content').tap()
+    await page.keyboard.press('End')
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.imeSetComposition', { text: 'かな', selectionStart: 2, selectionEnd: 2 })
+    await bar(page, '字下げ').tap()
+    await expectBody(page, '- a\n  - bかな\n')
+    await expect(page.locator('textarea')).toBeFocused()
+  })
+
+  test('キーの種類が分からないキーボードでも、Enterで分け、Backspaceでつなげる', async ({ page }) => {
+    await open(page, '- a\n')
+    await row(page, 'a').locator('.content').tap()
+    await page.keyboard.press('End')
+    await softKey(page, 'Enter')
+    await expect(page.locator('.row')).toHaveCount(2)
+    // 英単語は、入力の途中でも変換中として扱われる
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.imeSetComposition', { text: 'word', selectionStart: 4, selectionEnd: 4 })
+    await softKey(page, 'Enter')
+    await expect(page.locator('.row')).toHaveCount(3)
+    await expect(page.locator('textarea')).toHaveValue('')
+    await page.keyboard.type('c')
+    await expectBody(page, '- a\n- word\n- c\n')
+    await softKey(page, 'Backspace')
+    await expect(page.locator('.row')).toHaveCount(3)
+    await softKey(page, 'Backspace')
+    await expectBody(page, '- a\n- word\n')
+  })
+
+  test('画面の下にある項目も、操作バーに隠れない', async ({ page }) => {
+    await open(page, Array.from({ length: 40 }, (_, i) => `- 項目${i}\n`).join(''))
+    await row(page, '項目39').locator('.content').tap()
+    for (let i = 0; i < 3; i++) await softKey(page, 'Enter')
+    await expect(page.locator('.row')).toHaveCount(43)
+    await expect
+      .poll(async () => {
+        const ta = (await page.locator('textarea').boundingBox())!
+        return ta.y + ta.height - (await page.getByRole('toolbar').boundingBox())!.y
+      })
+      .toBeLessThanOrEqual(0)
+  })
+})
+
+test('マウスで使う画面には操作バーを出さず、Shift+Enterは項目の中で改行する', async ({ page }) => {
+  await open(page, '- a\n')
+  await row(page, 'a').locator('.content').click()
+  await expect(page.getByRole('toolbar')).toHaveCount(0)
+  await page.keyboard.press('End')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('b')
+  await expectBody(page, '- a\n  b\n')
+})

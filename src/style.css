@@ -155,6 +155,10 @@ h2 { font-size: 14px; margin: 28px 0 6px; }
 .source { margin-top: 48px; font-size: 13px; color: var(--soft); }
 .source pre { white-space: pre-wrap; background: var(--side); padding: 14px; border-radius: 6px; font: 12px/1.6 ui-monospace, monospace; }
 summary { cursor: pointer; }
+.page.html-page { max-width: none; height: 100vh; display: flex; flex-direction: column; padding-bottom: 20px; }
+.html-view { flex: 1; min-height: 300px; display: flex; flex-direction: column; }
+/* 配色の指定がないHTMLは白地に黒を前提に書かれるので、ダークモードでも明るい面に出す */
+.html-view iframe { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 6px; background: #fff; color-scheme: light; }
 .search-box { width: 100%; font-size: 16px; padding: 8px 12px !important; }
 .result li { padding: 2px 0; white-space: pre-wrap; }
 .result li a { color: inherit; text-decoration: none; }

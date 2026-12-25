@@ -60,7 +60,10 @@ export function setMeta(meta: Meta, key: string, value: string | null): Meta {
     : [...meta, entry]
 }
 
-export const titleOf = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/, '')
+export const isHtml = (path: string) => /\.html?$/i.test(path)
+export const titleOf = (path: string) => path.replace(/^.*\//, '').replace(/\.(md|html?)$/i, '')
+/** ファイルのあるフォルダ（例: notes/調査） */
+export const folderOf = (path: string) => path.replace(/\/[^/]*$/, '')
 
 /** ファイル名やリンク記法で特別な意味を持つ文字を全角にして、タイトルをファイル名にする */
 export function toFileName(title: string): string {

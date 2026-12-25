@@ -589,7 +589,7 @@ class Row extends Component<RowProps> {
           <Editor ctl={ctl} node={node} nonce={focus} />
         ) : (
           <div class="content" onClick={this.onContentClick}>
-            {node.text ? <Inline text={node.text} onFilter={ctl.props.onFilter} /> : '\u200b'}
+            {node.text ? <Inline text={node.text} path={ctl.path} onFilter={ctl.props.onFilter} /> : '\u200b'}
           </div>
         )}
         <button

@@ -66,7 +66,7 @@ export function App({ ws }: { ws: Workspace }) {
   else if (view === 'search') [page, title] = [<SearchPage initial={params.get('q') ?? ''} />, '検索']
   else if (view === 'help') [page, title] = [<HelpPage />, '使い方とデータ']
   else if (view === 'tasks' || view === 'notes') {
-    const path = `${view}/${name}.md`
+    const path = ws.html(`${view}/${name}`) === null ? `${view}/${name}.md` : `${view}/${name}`
     ;[page, title] = [<FilePage path={path} zoom={zoom} />, titleOf(path)]
   } else {
     const date = view === 'daily' && isDate(name) ? name : day

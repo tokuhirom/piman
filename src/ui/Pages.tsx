@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks'
+import { useEffect, useReducer, useState } from 'preact/hooks'
 import { addDays, formatDate, isDate, today, weekday } from '../core/dates'
 import { folderOf, serializeDoc, setMetaList, titleOf } from '../core/doc'
 import { parseQuery } from '../core/filter'
@@ -18,6 +18,7 @@ import {
   type Status,
   type Task,
 } from '../core/tasks'
+import { canPrompt, isInstalled, onInstallChange, promptInstall } from '../pwa'
 import { fileHash } from '../state/workspace'
 import { sampleFiles } from '../state/sample'
 import type { Folder } from '../storage/types'
@@ -523,6 +524,7 @@ export function HelpPage() {
           <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>
         ))}
       </dl>
+      {!folder && <HomeScreen />}
       <h2>保存先</h2>
       {folder ? <FolderStorage folder={folder} /> : <BrowserStorage />}
     </div>
@@ -545,6 +547,29 @@ export function FolderStorage({ folder }: { folder: Folder }) {
         </button>
       </p>
       <p><small>いまのファイルは元のフォルダに残り、移動はしません。選ぶとアプリを開き直します。</small></p>
+    </>
+  )
+}
+
+function HomeScreen() {
+  const [, bump] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => onInstallChange(() => bump(undefined)), [])
+  if (isInstalled()) return null
+  const ios = /iPhone|iPad/.test(navigator.userAgent)
+  return (
+    <>
+      <h2>ホーム画面に追加</h2>
+      <p>アプリのように単独の画面で開けます。一度開けば、オフラインでも使えます。</p>
+      {canPrompt() ? (
+        <button type="button" onClick={() => void promptInstall()}>ホーム画面に追加する</button>
+      ) : ios ? (
+        <p>
+          Safariの共有ボタンから「ホーム画面に追加」を選んでください。
+          追加したアプリのデータはSafariとは別になり、いまのデータは引き継がれません。
+        </p>
+      ) : (
+        <p>ブラウザのメニューから「ホーム画面に追加」か「インストール」を選んでください。</p>
+      )}
     </>
   )
 }

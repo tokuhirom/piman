@@ -1,0 +1,57 @@
+name: Mac版アプリのビルド
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - src-tauri/**
+      - index.html
+      - package.json
+      - pnpm-lock.yaml
+      - vite.config.ts
+      - .github/workflows/app.yml
+  # リリースのときは release.yml から呼ばれる
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # Armのランナーは空きが少なく割り当てられないので、Intelを使う。アプリは両方のCPU向けに作る
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      # 画面のファイルがないとRust側をコンパイルできないので、先に作る
+      - run: pnpm build
+      # 大文字と小文字を区別しないMacのファイルシステムでも確かめる
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: pnpm tauri build --target universal-apple-darwin -- --locked
+      - name: 署名と対応CPUを確かめる
+        run: |
+          app=src-tauri/target/universal-apple-darwin/release/bundle/macos/piman.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          lipo "$app/Contents/MacOS/piman" -verify_arch arm64 x86_64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: piman-mac
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error

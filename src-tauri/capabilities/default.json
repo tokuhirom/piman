@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "メインの画面に許す操作。ファイルの読み書きは src/main.rs のコマンドだけで行う",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-destroy", "opener:allow-open-url", "opener:allow-default-urls"]
+}

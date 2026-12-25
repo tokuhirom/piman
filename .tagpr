@@ -1,0 +1,7 @@
+# tagprの設定。流れは docs/adr/0010-release-with-tagpr.md を参照
+[tagpr]
+	vPrefix = true
+	releaseBranch = main
+	versionFile = package.json
+	# dmgを付け終わるまで公開しない。公開は .github/workflows/release.yml で行う
+	release = draft

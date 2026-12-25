@@ -20,6 +20,7 @@ import {
 } from '../core/tasks'
 import { fileHash } from '../state/workspace'
 import { sampleFiles } from '../state/sample'
+import type { Folder } from '../storage/types'
 import { MOD, isMac, useWorkspace } from './context'
 import { HtmlView, htmlText } from './HtmlView'
 import { Outliner } from './Outliner'
@@ -512,8 +513,7 @@ const SHORTCUTS: [string, string][] = [
 ]
 
 export function HelpPage() {
-  const ws = useWorkspace()
-  const [asking, setAsking] = useState(false)
+  const { folder } = useWorkspace().store
   return (
     <div class="page">
       <header class="page-head"><h1>使い方とデータ</h1></header>
@@ -524,6 +524,36 @@ export function HelpPage() {
         ))}
       </dl>
       <h2>保存先</h2>
+      {folder ? <FolderStorage folder={folder} /> : <BrowserStorage />}
+    </div>
+  )
+}
+
+export function FolderStorage({ folder }: { folder: Folder }) {
+  const ws = useWorkspace()
+  const run = (p: Promise<void>) => void p.catch((e) => ws.notify(`できませんでした: ${e}`))
+  return (
+    <>
+      <p>
+        データはこのMacの <code>{folder.path}</code> に、ファイルとして保存されます。
+        ほかのアプリやエージェントが書き換えると、自動で取り込みます。
+      </p>
+      <p>
+        <button type="button" onClick={() => run(folder.open())}>フォルダを開く</button>{' '}
+        <button type="button" onClick={() => run(folder.choose(() => ws.settle()))}>
+          別のフォルダにする…
+        </button>
+      </p>
+      <p><small>いまのファイルは元のフォルダに残り、移動はしません。選ぶとアプリを開き直します。</small></p>
+    </>
+  )
+}
+
+function BrowserStorage() {
+  const ws = useWorkspace()
+  const [asking, setAsking] = useState(false)
+  return (
+    <>
       <p>
         このWeb版のデータは、このブラウザのlocalStorageにだけ保存されます。
         サーバーには送られず、ブラウザのサイトデータを消すと一緒に消えます。
@@ -547,6 +577,6 @@ export function HelpPage() {
       ) : (
         <button type="button" onClick={() => setAsking(true)}>サンプルデータに入れ替える…</button>
       )}
-    </div>
+    </>
   )
 }

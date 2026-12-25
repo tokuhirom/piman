@@ -49,6 +49,14 @@ export class LocalStore implements FileStore {
     return rev
   }
 
+  async rename(from: string, to: string) {
+    if (this.get(to)) throw new ConflictError(to)
+    const raw = localStorage.getItem(PREFIX + from)
+    if (raw === null) throw new Error(`${from} がありません`)
+    localStorage.setItem(PREFIX + to, raw)
+    localStorage.removeItem(PREFIX + from)
+  }
+
   async remove(path: string) {
     localStorage.removeItem(PREFIX + path)
   }

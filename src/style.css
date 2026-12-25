@@ -26,7 +26,7 @@ button {
 button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: .45; cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-input[type='search'], input[type='date'], .quick-add input {
+input[type='search'], input[type='date'], .quick-add input, .list-input, .popover input {
   background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px;
 }
 input::placeholder { color: var(--soft); }
@@ -137,6 +137,7 @@ h2 { font-size: 14px; margin: 28px 0 6px; }
 .task-main a { color: inherit; text-decoration: none; }
 .task-main a:hover { text-decoration: underline; }
 .task-dates { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; color: var(--soft); }
+.task-dates .tag { color: var(--accent); }
 .task-dates .now { color: var(--mark); }
 .task-dates .late { color: var(--warn); }
 .task-actions { display: flex; gap: 4px; flex: none; }
@@ -144,6 +145,7 @@ h2 { font-size: 14px; margin: 28px 0 6px; }
 .quick-add { display: flex; gap: 6px; margin: 8px 0; }
 .quick-add input { flex: 1; min-width: 0; }
 .task-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 20px; font-size: 14px; }
+.list-input { width: 150px; }
 .status { display: flex; }
 .status > button { border-radius: 0; margin-left: -1px; }
 .status > button:first-child { border-radius: 6px 0 0 6px; }
@@ -155,6 +157,7 @@ h2 { font-size: 14px; margin: 28px 0 6px; }
 .source { margin-top: 48px; font-size: 13px; color: var(--soft); }
 .source pre { white-space: pre-wrap; background: var(--side); padding: 14px; border-radius: 6px; font: 12px/1.6 ui-monospace, monospace; }
 summary { cursor: pointer; }
+.task-section ~ details { margin-top: 20px; }
 .page.html-page { max-width: none; height: 100vh; display: flex; flex-direction: column; padding-bottom: 20px; }
 .html-view { flex: 1; min-height: 300px; display: flex; flex-direction: column; }
 /* 配色の指定がないHTMLは白地に黒を前提に書かれるので、ダークモードでも明るい面に出す */
@@ -169,12 +172,15 @@ summary { cursor: pointer; }
 .confirm { color: var(--warn); }
 
 .popover {
-  position: fixed; z-index: 10; min-width: 210px; padding: 6px; display: flex; flex-direction: column;
+  position: fixed; left: 0; top: 0; z-index: 10; min-width: 210px; padding: 6px; display: flex; flex-direction: column;
   background: var(--bg); border: 1px solid var(--line); border-radius: 9px;
   box-shadow: 0 8px 28px rgb(10 25 40 / .2); font-size: 14px;
 }
 .popover > button { border: 0; text-align: left; padding: 4px 10px; display: flex; justify-content: space-between; }
 .popover hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 5px 0; }
+.popover .choice { display: flex; gap: 14px; padding: 4px 10px; }
+.popover .choice label { white-space: nowrap; display: flex; gap: 5px; align-items: center; }
+.popover > input { margin: 4px 10px; }
 .popover-title { margin: 4px 10px; font-weight: 600; }
 .menu-date { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
 .notices { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20; display: grid; gap: 8px; width: max-content; max-width: calc(100vw - 32px); }

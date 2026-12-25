@@ -146,15 +146,49 @@ test('タグで絞り込み、祖先を残して表示する', async ({ page }) 
   await expect(row(page, '旅行')).toHaveClass(/dim/)
 })
 
-test('棚上げには見直し日が要り、その日まで実行中から外れる', async ({ page }) => {
+test('あとでやるタスクには見直し日が要り、その日まで片づく', async ({ page }) => {
   await page.goto('/')
   const task = page.locator('.task', { hasText: '歯医者の予約を取る' })
-  await task.getByRole('button', { name: '棚上げ' }).click()
+  await task.getByRole('button', { name: 'あとで' }).click()
+  await page.getByRole('radio', { name: '保留' }).check()
+  await page.getByLabel('待っていること').fill('保険証')
   await page.getByRole('button', { name: /1週間後/ }).click()
   await expect(task).toHaveCount(0)
-  await expect.poll(() => file(page, 'tasks/歯医者の予約を取る.md')).toMatch(/status: shelved\n[\s\S]*review: \d{4}-/)
+  await expect
+    .poll(() => file(page, 'tasks/歯医者の予約を取る.md'))
+    .toMatch(/status: on-hold\ncontexts: \[電話\]\n[\s\S]*review_date: \d{4}-[\s\S]*waiting_for: "保険証"/)
   await page.goto('/#/tasks')
-  await expect(page.locator('.task', { hasText: '歯医者の予約を取る' })).toContainText('見直し')
+  await expect(task).toContainText('待ち: 保険証')
+  await task.getByRole('button', { name: '始める' }).click()
+  await expect.poll(() => file(page, 'tasks/歯医者の予約を取る.md')).not.toContain('review_date')
+})
+
+test('追加したタスクはiceboxに入り、タグを付けて探せる', async ({ page }) => {
+  await page.goto('/')
+  await page.getByPlaceholder('タスクを追加').fill('電球を買う')
+  await page.keyboard.press('Enter')
+  await page.locator('.task', { hasText: '電球を買う' }).getByRole('link').click()
+  await page.getByLabel('タグ').fill('#家, 買い物')
+  await page.keyboard.press('Tab')
+  await expect
+    .poll(() => file(page, 'tasks/電球を買う.md'))
+    .toMatch(/^---\ntask_id: \S+\nstatus: icebox\ncreated: \S+\nmodified: \S+\ntags: \[家, 買い物\]\n---\n$/)
+  await page.goto('/#/search?q=' + encodeURIComponent('#家'))
+  await expect(page.locator('.result')).toHaveCount(1)
+})
+
+test('最初の公開版のデータは、開いたときに新しい形式になる', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('piman:started')) return
+    localStorage.setItem('piman:started', '1')
+    const content = '---\nid: x\nstatus: shelved\nreview: 2099-01-01\n---\n\n- 本文\n'
+    localStorage.setItem('piman:file:tasks/旧.md', JSON.stringify({ rev: '1', content }))
+  })
+  await page.goto('/#/tasks')
+  await expect(page.locator('.task', { hasText: '旧' })).toContainText('見直し 2099')
+  expect(await file(page, 'tasks/旧.md')).toBe(
+    '---\ntask_id: x\nstatus: on-hold\nreview_date: 2099-01-01\n---\n\n- 本文\n',
+  )
 })
 
 test('予定のメモは、予定IDを付けてデイリーページに保存される', async ({ page }) => {

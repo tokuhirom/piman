@@ -20,3 +20,4 @@
 | [0010](0010-release-with-tagpr.md) | tagprでリリースし、dmgをGitHub Releasesで配る |
 | [0011](0011-taskmd-shelf.md) | タスクのキー名とstatusをTaskMD Shelfに合わせる |
 | [0012](0012-pwa.md) | Web版をPWAにし、画面は通信を優先して読み込む |
+| [0013](0013-touch-editing.md) | スマホでは操作バーを出し、Enterはbeforeinputでも受け取る |

@@ -9,6 +9,7 @@ import type { OutlineNode } from '../core/outline'
 import { fileHash, type Workspace } from '../state/workspace'
 import { caretEdges, offsetFromPoint } from './caret'
 import { isImeKey, modKey, useWorkspace } from './context'
+import { EditBar } from './EditBar'
 import { Inline } from './Inline'
 import { NodeMenu } from './NodeMenu'
 
@@ -76,6 +77,19 @@ class Controller {
     this.ws.edit(this.path, { root: op(this.root, ids) })
     if (selection) this.ws.select(selection)
     else if (focus) this.ws.setFocus(this.path, focus.id, offset)
+  }
+
+  /** 操作バーのボタン。canは、押して何かが変わるかどうか */
+  barActions(id: string) {
+    const { hidden } = this.props
+    const ids = [id]
+    const can = (next: OutlineNode) => !this.isBase(id) && next !== this.root
+    return [
+      { name: '字上げ', icon: 'M20 5H10M20 12H10M20 19H4M7 8 3 12l4 4', can: can(O.outdent(this.root, ids, this.base.id)), run: () => this.outdent(id) },
+      { name: '字下げ', icon: 'M20 5H12M20 12H12M20 19H4M4 8l4 4-4 4', can: can(O.indent(this.root, ids, hidden)), run: () => this.indent(id) },
+      { name: '上へ移動', icon: 'M12 20V4M5 11l7-7 7 7', can: can(O.move(this.root, ids, -1, hidden)), run: () => this.move(id, -1) },
+      { name: '下へ移動', icon: 'M12 4v16M5 13l7 7 7-7', can: can(O.move(this.root, ids, 1, hidden)), run: () => this.move(id, 1) },
+    ]
   }
 
   indent = (id: string) => this.apply(id, (r, ids) => O.indent(r, ids, this.props.hidden))
@@ -251,8 +265,26 @@ class Controller {
     }
   }
 
+  /**
+   * スマホのキーボードでは、keydownからどのキーか分からないことがある（keyCodeが229になる）。
+   * そのときは、続いて届くbeforeinputの種類で見分ける。変換の確定では、これらの種類は届かない。
+   */
+  softInput(e: InputEvent, node: OutlineNode, mirror: HTMLElement) {
+    const ta = e.currentTarget as HTMLTextAreaElement
+    const { selectionStart: start, selectionEnd: end } = ta
+    const { inputType } = e
+    const enter =
+      inputType === 'insertLineBreak' ||
+      inputType === 'insertParagraph' ||
+      (inputType === 'insertText' && e.data === '\n')
+    const key = enter ? 'Enter' : inputType === 'deleteContentBackward' ? 'Backspace' : null
+    if (!key || !e.cancelable) return
+    const plain = { key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false }
+    if (this.textKey(plain, node, ta, start, end, mirror)) e.preventDefault()
+  }
+
   private textKey(
-    e: KeyboardEvent,
+    e: Pick<KeyboardEvent, 'key' | 'shiftKey' | 'metaKey' | 'ctrlKey' | 'altKey'>,
     node: OutlineNode,
     ta: HTMLTextAreaElement,
     start: number,
@@ -500,6 +532,12 @@ export function Outliner(props: Props) {
           {rows.length ? '＋' : (props.placeholder ?? 'ここに書く')}
         </button>
       )}
+      {focusId && O.find(ctl.root, focusId) && (
+        <EditBar
+          actions={ctl.barActions(focusId)}
+          target={`${ws.focus!.nonce}:${O.find(ctl.root, focusId)!.text}`}
+        />
+      )}
       {menu && <NodeMenu ctl={ctl} {...menu} onClose={() => setMenu(null)} />}
     </div>
   )
@@ -617,6 +655,8 @@ window.addEventListener('pointercancel', () => (pointerDown = false), true)
 function Editor({ ctl, node, nonce }: { ctl: Controller; node: OutlineNode; nonce: number }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   const mirror = useRef<HTMLDivElement>(null)
+  /** 押されているキーが、keydownで分かったか。Shiftつきの改行もここで見分ける */
+  const known = useRef(false)
 
   useLayoutEffect(() => {
     const ta = ref.current!
@@ -664,11 +704,19 @@ function Editor({ ctl, node, nonce }: { ctl: Controller; node: OutlineNode; nonc
         spellcheck={false}
         autocomplete="off"
         onInput={(e) => ctl.setText(node, e.currentTarget.value)}
-        onKeyDown={(e) => ctl.editKey(e, node, mirror.current!)}
+        onKeyDown={(e) => {
+          known.current = !isImeKey(e) || e.shiftKey
+          ctl.editKey(e, node, mirror.current!)
+        }}
+        onKeyUp={() => (known.current = false)}
         onBeforeInput={(e) => {
           // メニューの「取り消す」から来るundo。キー操作はkeydownで処理済み
-          const type = (e as unknown as InputEvent).inputType
-          if (type !== 'historyUndo' && type !== 'historyRedo') return
+          const input = e as unknown as InputEvent
+          const type = input.inputType
+          if (type !== 'historyUndo' && type !== 'historyRedo') {
+            if (!known.current) ctl.softInput(input, node, mirror.current!)
+            return
+          }
           e.preventDefault()
           type === 'historyUndo' ? ctl.ws.undo(ctl.path) : ctl.ws.redo(ctl.path)
         }}

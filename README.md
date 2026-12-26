@@ -21,8 +21,9 @@ Web版: https://tokuhirom.github.io/piman/ （データはお使いのブラウ�
 
 macOS 14.5以降で動きます。Apple SiliconとIntelの両方に対応しています。
 
-1. [Releases](https://github.com/tokuhirom/piman/releases) からdmgをダウンロードし、`piman.app` を「アプリケーション」に入れる
-2. 開くと、開発元を確認できないため止められる。「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選ぶ（新しい版を入れるたびに必要）
+[Releases](https://github.com/tokuhirom/piman/releases) からdmgをダウンロードし、`piman.app` を「アプリケーション」に入れてください。
+
+v0.1.0だけは公証を受けていないため、開くと止められます。「システム設定」の「プライバシーとセキュリティ」で「このまま開く」を選んでください。
 
 データは `~/piman` に保存します。アプリの「使い方」のページで、別のフォルダに変えられます。
 自動更新はありません。新しい版は、同じ手順で入れ替えてください。
@@ -204,6 +205,18 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 `main` に入るたびに、[tagpr](https://github.com/Songmu/tagpr) がリリース用のPRを作るか更新します。マージすると、タグを付け、dmgをビルドして、GitHub Releasesに公開します。
 リリース用のPRのCIは、PRの画面で「Approve and run workflows」を押すと動きます。`test` が通るまでマージできません。
 上がるのは末尾の番号です。変えたいときは、リリース用のPRに `tagpr:minor` か `tagpr:major` のラベルを付けるか、そのPRの `package.json` を書き換えます。
+
+リリースするアプリには、Developer IDの署名とAppleの公証を付けます。GitHubのSecretsに、次の5つが必要です。
+
+| 名前 | 値 |
+|---|---|
+| `CERTIFICATES_P12` | 「Developer ID Application」の証明書と秘密鍵を書き出した `.p12` を、base64にしたもの |
+| `CERTIFICATES_P12_PASSWORD` | `.p12` のパスワード |
+| `APPLE_ID` | 公証に使うApple IDのメールアドレス |
+| `APPLE_ID_PASSWORD` | そのApple IDで作ったApp用パスワード |
+| `APPLE_TEAM_ID` | Apple Developer ProgramのチームID |
+
+ワークフロー「Mac版アプリのビルド」を手動で実行すると、リリースせずに署名と公証だけを試せます。
 
 | 場所 | 内容 |
 |---|---|

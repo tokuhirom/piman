@@ -1,6 +1,6 @@
 # 0010 tagprでリリースし、dmgをGitHub Releasesで配る
 
-- 状態: 採用
+- 状態: 採用（署名についての決定は置き換え → [0014](0014-developer-id-signing.md)）
 - 日付: 2026-12-25
 
 ## 背景

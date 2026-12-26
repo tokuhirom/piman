@@ -136,7 +136,9 @@ jobs:
           security create-keychain -p "$password" "$keychain"
           security unlock-keychain -p "$password" "$keychain"
           echo "$CERTIFICATES_P12" | base64 --decode > "$RUNNER_TEMP/cli.p12"
-          security import "$RUNNER_TEMP/cli.p12" -k "$keychain" -P "$CERTIFICATES_P12_PASSWORD" -T /usr/bin/codesign
+          # AESで暗号化された .p12 は、形式を書かないとパスワードが違うと言われて読めない
+          security import "$RUNNER_TEMP/cli.p12" -f pkcs12 -t agg -k "$keychain" \
+            -P "$CERTIFICATES_P12_PASSWORD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
           # codesignは、検索の対象に入っているキーチェーンからしか証明書を見つけない
           security list-keychains -d user -s "$keychain" login.keychain-db

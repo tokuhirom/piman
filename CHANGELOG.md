@@ -1,5 +1,8 @@
 # Changelog
 
+## [v0.1.2](https://github.com/tokuhirom/piman/compare/v0.1.1...v0.1.2) - 2026-12-26
+- CLI（add、today、check）を足し、書き込みにロックを入れる by @tokuhirom in https://github.com/tokuhirom/piman/pull/13
+
 ## [v0.1.1](https://github.com/tokuhirom/piman/compare/v0.1.0...v0.1.1) - 2026-12-26
 - v0.1.0のリリースに合わせて説明を直す by @tokuhirom in https://github.com/tokuhirom/piman/pull/8
 - Web版をホーム画面に追加し、オフラインでも開けるようにする by @tokuhirom in https://github.com/tokuhirom/piman/pull/10

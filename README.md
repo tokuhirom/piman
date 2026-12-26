@@ -28,6 +28,28 @@ v0.1.0だけは公証を受けていないため、開くと止められます�
 データは `~/piman` に保存します。アプリの「使い方」のページで、別のフォルダに変えられます。
 自動更新はありません。新しい版は、同じ手順で入れ替えてください。
 
+## CLIを入れる
+
+ターミナルやAIエージェントから使う、小さなコマンドです。Node.js 22.7以上が必要です。次のリリースから、[Releases](https://github.com/tokuhirom/piman/releases) に `piman` という1つのファイルとして付きます。
+
+```sh
+curl -fL -o ~/.local/bin/piman https://github.com/tokuhirom/piman/releases/latest/download/piman
+chmod +x ~/.local/bin/piman
+```
+
+置き場所は、`PATH` の通ったフォルダならどこでもかまいません。
+
+| コマンド | 内容 |
+|---|---|
+| `piman add "タスク名"` | タスクを作り、ファイルのパスを出す。IDと日時を付け、ファイル名に使えない文字は置き換える |
+| `piman today` | 今日の予定と、デイリーページに出るタスクを出す。`--json` を付けるとJSONにする |
+| `piman check` | ファイルの形式の間違いを探す。`planned` なのに見直し日がない、日付として読めない、など |
+
+`check` は中身を書き換えません。終了コードは、間違いがなければ0、あれば1です。使い方の間違いや、保存フォルダを開けないときは、どのコマンドも2で終わります。
+
+保存フォルダは、環境変数 `PIMAN_DATA_DIR`、アプリで選んだフォルダ、`~/piman` の順に決まります。
+タスクの状態を変えたり本文を書いたりするコマンドはありません。ファイルを直接編集してください。
+
 ## できること
 
 - **タスク管理**: 1タスクを1つのMarkdownファイルにし、本文のアウトラインに経緯や判断を書き残す
@@ -191,6 +213,7 @@ pnpm dev        # 開発サーバー
 pnpm test       # 単体テスト
 pnpm e2e        # ブラウザでのテスト（初回は pnpm exec playwright install chromium が必要）
 pnpm build      # dist/ に静的ファイルを出力
+pnpm build:cli  # dist-cli/piman にCLIを出力
 
 pnpm tauri dev    # アプリ版の開発（Rustが必要）
 pnpm tauri build  # Mac版アプリとdmgを作る
@@ -202,7 +225,7 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 
 ### アプリ版のリリース
 
-`main` に入るたびに、[tagpr](https://github.com/Songmu/tagpr) がリリース用のPRを作るか更新します。マージすると、タグを付け、dmgをビルドして、GitHub Releasesに公開します。
+`main` に入るたびに、[tagpr](https://github.com/Songmu/tagpr) がリリース用のPRを作るか更新します。マージすると、タグを付け、dmgとCLIをビルドして、GitHub Releasesに公開します。
 リリース用のPRのCIは、PRの画面で「Approve and run workflows」を押すと動きます。`test` が通るまでマージできません。
 上がるのは末尾の番号です。変えたいときは、リリース用のPRに `tagpr:minor` か `tagpr:major` のラベルを付けるか、そのPRの `package.json` を書き換えます。
 
@@ -224,6 +247,7 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 | `src/storage/` | 保存先の抽象と、localStorage、実ファイル（Tauri経由）での実装 |
 | `src/state/` | 編集中の状態、履歴、保存と競合の処理 |
 | `src/ui/` | 画面 |
+| `src/cli/` | CLI。判定や形式は `src/core/` を使う |
 | `public/` | Web版をホーム画面に追加するためのマニフェスト、アイコン、Service Worker |
 | `src-tauri/` | アプリ版の外側。ファイルの読み書きと監視、ウィンドウ、メニュー |
 

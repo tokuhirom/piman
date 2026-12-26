@@ -19,7 +19,7 @@
 ## 開発
 
 - パッケージ管理はpnpmを使います。
-- 変更したら `pnpm build`、`pnpm test`、`pnpm e2e` を通します。`src-tauri/` を変えたら、そこで `cargo fmt`、`cargo clippy`、`cargo test` も通します。
+- 変更したら `pnpm build`、`pnpm test`、`pnpm e2e` を通します。`src/cli/` を変えたら `pnpm build:cli` も通します。`src-tauri/` を変えたら、そこで `cargo fmt`、`cargo clippy`、`cargo test` も通します。
 - 版の番号はtagprが上げます。手で変えません。
 - `src/core/` は画面にも保存先にも依存させません。
 - GitHub ActionsはコミットSHAで固定し、行末のコメントに版を書きます。

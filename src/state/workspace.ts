@@ -1,4 +1,5 @@
-import { timestamp, today } from '../core/dates'
+import { freePath, newNote, newTask } from '../core/create'
+import { timestamp } from '../core/dates'
 import {
   folderOf,
   getMeta,
@@ -10,7 +11,7 @@ import {
   toFileName,
   type Doc,
 } from '../core/doc'
-import { createNode, iterate, reconcile, update, type OutlineNode } from '../core/outline'
+import { iterate, reconcile, update, type OutlineNode } from '../core/outline'
 import { parseSchedule, type ScheduleEvent } from '../core/schedule'
 import { toTask, type Status, type Task } from '../core/tasks'
 import { ConflictError, type FileStore } from '../storage/types'
@@ -402,40 +403,20 @@ export class Workspace {
   // ---- ファイル操作 ----
 
   private freePath(dir: string, title: string, except?: string): string {
-    const taken = new Set(this.paths().map((p) => p.toLowerCase()))
-    if (except) taken.delete(except.toLowerCase())
-    const name = toFileName(title)
-    let path = `${dir}/${name}.md`
-    // 大文字と小文字を区別しないファイルシステムでも衝突しないようにする
-    for (let i = 2; taken.has(path.toLowerCase()); i++) path = `${dir}/${name} (${i}).md`
-    return path
+    return freePath(dir, title, this.paths(), except)
   }
 
   createTask(title: string, init: { status?: Status; children?: OutlineNode[] } = {}): string {
-    const now = timestamp()
-    const id = `${today().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 8)}`
-    return this.create('tasks', title, init.children, [
-      ['task_id', id],
-      ['status', init.status ?? 'icebox'],
-      ['created', now],
-      ['modified', now],
-    ])
+    return this.create(newTask(this.freePath('tasks', title), title, init))
   }
 
   createNote(title: string): string {
-    const now = timestamp()
-    return this.create('notes', title, [], [['created', now], ['modified', now]])
+    return this.create(newNote(this.freePath('notes', title), title))
   }
 
-  private create(dir: string, title: string, children: OutlineNode[] = [], meta: [string, string][]) {
-    const path = this.freePath(dir, title)
-    // ファイル名に入りきらない長さの題名は、本文に全文を残す
-    const full = titleOf(path).includes('…') && !title.includes('…')
-    const doc = parseDoc(path, '')
-    doc.root.children = full ? [createNode(title), ...children] : children
-    for (const [k, v] of meta) doc.meta = setMeta(doc.meta, k, v)
+  private create(doc: Doc): string {
     this.put(doc)
-    return path
+    return doc.path
   }
 
   setTaskMeta(path: string, values: Record<string, string | null>) {

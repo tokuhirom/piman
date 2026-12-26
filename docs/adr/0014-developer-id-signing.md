@@ -10,7 +10,7 @@
 ## 決定
 
 - リリースするdmgとアプリは、Developer IDで署名し、Appleの公証を受ける。0010のうち、署名についての決定だけを置き換える。
-- 公証には、個人のApple IDではなくApp Store ConnectのAPIキーを使う。
+- 公証にはApple IDとApp用パスワードを使う。方式とSecretsの名前は、すでに同じことをしている [mac-akaza](https://github.com/akaza-im/mac-akaza) にそろえる。
 - 証明書と鍵はGitHubのSecretsに置き、署名と公証のステップだけに渡す。依存パッケージのコードが動くビルドには渡さない。
 - PRと手元でのビルドは、アドホック署名のままにする。
 - Secretsがそろっていないときは、署名なしで公開せずに失敗させる。

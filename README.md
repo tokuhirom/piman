@@ -210,11 +210,11 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 
 | 名前 | 値 |
 |---|---|
-| `APPLE_CERTIFICATE` | 「Developer ID Application」の証明書と秘密鍵を書き出した `.p12` を、base64にしたもの |
-| `APPLE_CERTIFICATE_PASSWORD` | `.p12` のパスワード |
-| `APPLE_API_PRIVATE_KEY` | App Store ConnectのAPIキー（`.p8`）の中身 |
-| `APPLE_API_KEY_ID` | APIキーのKey ID |
-| `APPLE_API_ISSUER_ID` | APIキーのIssuer ID |
+| `CERTIFICATES_P12` | 「Developer ID Application」の証明書と秘密鍵を書き出した `.p12` を、base64にしたもの |
+| `CERTIFICATES_P12_PASSWORD` | `.p12` のパスワード |
+| `APPLE_ID` | 公証に使うApple IDのメールアドレス |
+| `APPLE_ID_PASSWORD` | そのApple IDで作ったApp用パスワード |
+| `APPLE_TEAM_ID` | Apple Developer ProgramのチームID |
 
 ワークフロー「Mac版アプリのビルド」を手動で実行すると、リリースせずに署名と公証だけを試せます。
 

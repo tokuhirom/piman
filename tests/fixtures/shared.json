@@ -1,0 +1,87 @@
+{
+  "statuses": {
+    "icebox": "検討中",
+    "planned": "着手待ち",
+    "in-progress": "実行中",
+    "on-hold": "保留",
+    "done": "完了",
+    "cancelled": "中止"
+  },
+  "fileNames": [
+    ["  A/B  テスト #1 ", "A／B テスト ＃1"],
+    ["\\:*?\"<>|^[]", "＼：＊？”＜＞｜＾［］"],
+    ["..設定", "設定"],
+    ["全角　空白", "全角 空白"],
+    ["...", "無題"],
+    ["か\u3099", "が"]
+  ],
+  "tasks": [
+    { "content": "", "status": "icebox", "due": null, "review": null, "waitingFor": null, "tags": [], "contexts": [], "modified": "" },
+    {
+      "content": "---\nstatus: on-hold # 相手待ち\ndue_date: \"2026-12-30\"\nreview_date: 2026-12-26T09:00:00+09:00\nwaiting_for: 'A''s 返事 #1'\ntags: [piman, \"a, b\", 'c', #消える]\ncontexts:\n  - 自宅\n  # コメント\n  - \"PC\"\nmodified: 2026-12-25T08:30:00+09:00\n---\n\n- 本文\n",
+      "status": "on-hold", "due": "2026-12-30", "review": "2026-12-26", "waitingFor": "A's 返事 #1",
+      "tags": ["piman", "a, b", "c"], "contexts": ["自宅", "PC"], "modified": "2026-12-25T08:30:00+09:00"
+    },
+    {
+      "content": "\ufeff---\r\nstatus: later\r\ndue_date: 2026/12/30\r\nreview_date: 2026-02-30\r\nwaiting_for: C#の話 # コメント\r\ntags: [a,\r\n  b]\r\ncontexts: 自宅\r\n---\r\n",
+      "status": "later", "due": null, "review": null, "waitingFor": "C#の話", "tags": ["a", "b"], "contexts": ["自宅"], "modified": ""
+    },
+    {
+      "content": "---\nstatus: done\nstatus: planned\ndue_date:\nwaiting_for: \"\\\"引用\\\"\"\ntags: a b\n---\n---\nstatus: icebox\n---\n",
+      "status": "done", "due": null, "review": null, "waitingFor": "\"引用\"", "tags": ["a b"], "contexts": [], "modified": ""
+    },
+    { "content": "---\nstatus: done\n\n- 閉じていない\n", "status": "icebox", "due": null, "review": null, "waitingFor": null, "tags": [], "contexts": [], "modified": "" }
+  ],
+  "daily": {
+    "today": "2026-12-25",
+    "tasks": {
+      "期限切れ": "status: in-progress\ndue_date: 2026-12-20",
+      "3日後": "due_date: 2026-12-28",
+      "4日後": "due_date: 2026-12-29",
+      "見直し日B（保留）": "status: on-hold\nreview_date: 2026-12-25",
+      "保留で見直しは先": "status: on-hold\nreview_date: 2026-12-26",
+      "保留で見直し日なし": "status: on-hold\ndue_date: 2027-02-01",
+      "見直し日A（検討中）": "status: icebox\nreview_date: 2026-12-24",
+      "検討中で見直しは先": "status: icebox\nreview_date: 2027-02-01",
+      "着手待ちで締め切りは先": "status: planned\nreview_date: 2027-01-10\ndue_date: 2027-01-20",
+      "完了": "status: done\ndue_date: 2026-12-25",
+      "中止": "status: cancelled\ndue_date: 2026-12-25\nreview_date: 2026-12-25",
+      "実行中": "status: in-progress\nreview_date: 2026-12-01",
+      "知らないstatus": "status: later\nreview_date: 2026-12-01",
+      "知らないstatusで締め切り": "status: later\ndue_date: 2026-12-26",
+      "未仕分け": ""
+    },
+    "attention": ["期限切れ", "知らないstatusで締め切り", "3日後", "保留で見直し日なし", "見直し日A（検討中）", "見直し日B（保留）"],
+    "doing": ["実行中"],
+    "unsorted": ["4日後", "未仕分け"]
+  },
+  "schedules": [
+    { "content": "{", "events": [], "error": true },
+    { "content": "null", "events": [], "error": true },
+    { "content": "{\"events\":{}}", "events": [], "error": true },
+    {
+      "content": "{\"date\":\"2026-12-25\",\"events\":[{\"id\":\"b\",\"title\":\"あと\",\"start\":\"10:00\",\"end\":\"11:00\",\"links\":[{\"url\":\"https://example.com\"},{\"label\":\"x\"},null]},null,{\"id\":\"a\"},{\"id\":\"c\",\"title\":\"終日\",\"start\":5}]}",
+      "events": [
+        { "id": "c", "title": "終日", "start": "", "end": "", "links": [] },
+        { "id": "b", "title": "あと", "start": "10:00", "end": "11:00", "links": [{ "label": "https://example.com", "url": "https://example.com", "kind": "" }] }
+      ],
+      "error": true
+    }
+  ],
+  "newTasks": [
+    {
+      "title": "買い物", "existing": [], "path": "tasks/買い物.md",
+      "content": "---\ntask_id: {id}\nstatus: icebox\ncreated: {time}\nmodified: {time}\n---\n"
+    },
+    {
+      "title": "Memo", "existing": ["tasks/memo.md", "tasks/MEMO (2).md"], "path": "tasks/Memo (3).md",
+      "content": "---\ntask_id: {id}\nstatus: icebox\ncreated: {time}\nmodified: {time}\n---\n"
+    },
+    {
+      "title": "あいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえお",
+      "existing": [],
+      "path": "tasks/あいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえお….md",
+      "content": "---\ntask_id: {id}\nstatus: icebox\ncreated: {time}\nmodified: {time}\n---\n\n- あいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえおあいうえお\n"
+    }
+  ]
+}

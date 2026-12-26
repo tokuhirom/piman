@@ -1,13 +1,10 @@
-mod store;
-
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use notify_debouncer_mini::notify::{RecommendedWatcher, RecursiveMode};
 use notify_debouncer_mini::{DebounceEventResult, DebouncedEventBatch, Debouncer, new_debouncer};
-use serde::{Deserialize, Serialize};
-use store::{Error, Listing, Store, StoredFile, is_store_path, may_be_store_dir};
+use piman_store::settings;
+use piman_store::store::{Error, Listing, Store, StoredFile, is_store_path, may_be_store_dir};
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder};
@@ -16,11 +13,6 @@ use tauri_plugin_opener::OpenerExt;
 
 /// 保存先で変更があったときのイベント。中身は変わったパスで、nullなら全体を読み直す
 const CHANGED: &str = "store-changed";
-
-#[derive(Default, Serialize, Deserialize)]
-struct Settings {
-    data_dir: Option<PathBuf>,
-}
 
 /// 保存フォルダが見つからないときも画面を出して選び直せるように、エラーのまま持つ
 struct Opened {
@@ -34,28 +26,6 @@ impl Opened {
     fn store(&self) -> Result<&Store, Error> {
         self.store.as_ref().map_err(|e| Error::Other(e.clone()))
     }
-}
-
-fn settings_path(app: &AppHandle) -> tauri::Result<PathBuf> {
-    Ok(app.path().app_config_dir()?.join("settings.json"))
-}
-
-/// 環境変数、設定、既定の ~/piman の順に決める
-fn data_dir(app: &AppHandle) -> Result<PathBuf, Box<dyn std::error::Error>> {
-    if let Some(dir) = std::env::var_os("PIMAN_DATA_DIR") {
-        return Ok(dir.into());
-    }
-    let path = settings_path(app)?;
-    if path.exists() {
-        let settings: Settings = serde_json::from_slice(&fs::read(path)?)?;
-        // 外付けディスクなどがつながっていないときに空のフォルダを作らないよう、ここでは作らない
-        if let Some(dir) = settings.data_dir {
-            return Ok(dir);
-        }
-    }
-    let dir = app.path().home_dir()?.join("piman");
-    fs::create_dir_all(&dir)?;
-    Ok(dir)
 }
 
 fn watch(app: AppHandle, dir: &Path) -> Result<Debouncer<RecommendedWatcher>, String> {
@@ -91,7 +61,7 @@ fn watch(app: AppHandle, dir: &Path) -> Result<Debouncer<RecommendedWatcher>, St
 }
 
 fn open(app: &AppHandle) -> Result<Opened, Box<dyn std::error::Error>> {
-    let dir = data_dir(app)?;
+    let dir = settings::data_dir()?;
     let opened = Store::open(&dir)
         .map_err(|e| e.to_string())
         .and_then(|store| Ok((watch(app.clone(), store.dir())?, store)));
@@ -157,16 +127,8 @@ fn choose_data_folder(app: AppHandle) -> Result<bool, String> {
     let Some(picked) = app.dialog().file().blocking_pick_folder() else {
         return Ok(false);
     };
-    let save = || -> Result<(), Box<dyn std::error::Error>> {
-        let settings = Settings {
-            data_dir: Some(picked.into_path()?),
-        };
-        let path = settings_path(&app)?;
-        fs::create_dir_all(path.parent().ok_or("設定の置き場所がありません")?)?;
-        fs::write(path, serde_json::to_vec_pretty(&settings)?)?;
-        Ok(())
-    };
-    save().map_err(|e| e.to_string())?;
+    let dir = picked.into_path().map_err(|e| e.to_string())?;
+    settings::save_data_dir(dir).map_err(|e| e.to_string())?;
     Ok(true)
 }
 

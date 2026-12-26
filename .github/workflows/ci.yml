@@ -21,8 +21,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
-      - run: pnpm build:cli
-      - run: dist-cli/piman --version
       - run: pnpm exec playwright install --with-deps --only-shell chromium
       # 公開するものと同じビルドをテストする
       - run: pnpm e2e

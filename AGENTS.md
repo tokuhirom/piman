@@ -19,7 +19,9 @@
 ## 開発
 
 - パッケージ管理はpnpmを使います。
-- 変更したら `pnpm build`、`pnpm test`、`pnpm e2e` を通します。`src/cli/` を変えたら `pnpm build:cli` も通します。`src-tauri/` を変えたら、そこで `cargo fmt`、`cargo clippy`、`cargo test` も通します。
+- 変更したら `pnpm build`、`pnpm test`、`pnpm e2e` を通します。`src-tauri/` か `cli/` を変えたら、そこで `cargo fmt`、`cargo clippy`、`cargo test` も通します。`cli/` は `src-tauri/` からも使うので、両方で通します。
+- タスクや予定の読み方、選び方は `src/core/` と `cli/` の両方にあります。片方を変えたら `tests/fixtures/shared.json` に例を足し、もう片方もそろえます。
+- 保存フォルダへの書き込みは、必ず `cli/src/store.rs` を通します。ロックと版の確認があるためです。
 - 版の番号はtagprが上げます。手で変えません。
 - `src/core/` は画面にも保存先にも依存させません。
 - GitHub ActionsはコミットSHAで固定し、行末のコメントに版を書きます。

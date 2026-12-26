@@ -96,23 +96,18 @@ export const titleOf = (path: string) => path.replace(/^.*\//, '').replace(/\.(m
 /** ファイルのあるフォルダ（例: notes/調査） */
 export const folderOf = (path: string) => path.replace(/\/[^/]*$/, '')
 
-/** ファイル名やリンク記法で特別な意味を持つ文字を全角にする */
-export function escapeFileName(title: string): string {
+/** ファイル名やリンク記法で特別な意味を持つ文字を全角にして、タイトルをファイル名にする */
+export function toFileName(title: string): string {
   const wide: Record<string, string> = {
     '/': '／', '\\': '＼', ':': '：', '*': '＊', '?': '？', '"': '”', '<': '＜', '>': '＞',
     '|': '｜', '#': '＃', '^': '＾', '[': '［', ']': '］',
   }
-  return title
+  let name = title
     .normalize('NFC')
     .replace(/\s+/g, ' ')
     .replace(/[/\\:*?"<>|#^[\]]/g, (c) => wide[c])
     .trim()
     .replace(/^\.+/, '')
-}
-
-/** タイトルをファイル名にする */
-export function toFileName(title: string): string {
-  let name = escapeFileName(title)
   // 多くのファイルシステムの上限は255バイト。拡張子と重複回避の番号の分を空けておく
   const size = (s: string) => new TextEncoder().encode(s).length
   if (size(name) > 200) {

@@ -1,5 +1,5 @@
 import { addDays, isDate } from './dates'
-import { getMeta, getMetaList, titleOf, type Doc, type Meta } from './doc'
+import { getMeta, getMetaList, titleOf, type Doc } from './doc'
 
 /** キー名とstatusは TaskMD Shelf に合わせる（docs/adr/0011） */
 export const STATUSES = ['icebox', 'planned', 'in-progress', 'on-hold', 'done', 'cancelled'] as const
@@ -26,19 +26,17 @@ export interface Task {
   modified: string
 }
 
-/** 日付の項目。時刻が付いていても、日付だけを使う */
-export function getMetaDate(meta: Meta, key: string): string | null {
-  const v = getMeta(meta, key)?.slice(0, 10)
-  return isDate(v) ? v : null
-}
-
 export function toTask({ path, meta }: Doc): Task {
+  const date = (key: string) => {
+    const v = getMeta(meta, key)?.slice(0, 10)
+    return isDate(v) ? v : null
+  }
   return {
     path,
     title: titleOf(path),
     status: getMeta(meta, 'status') ?? 'icebox',
-    due: getMetaDate(meta, 'due_date'),
-    review: getMetaDate(meta, 'review_date'),
+    due: date('due_date'),
+    review: date('review_date'),
     waitingFor: getMeta(meta, 'waiting_for'),
     tags: getMetaList(meta, 'tags'),
     contexts: getMetaList(meta, 'contexts'),

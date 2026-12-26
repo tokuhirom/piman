@@ -30,11 +30,12 @@ v0.1.0だけは公証を受けていないため、開くと止められます�
 
 ## CLIを入れる
 
-ターミナルやAIエージェントから使う、小さなコマンドです。Node.js 22.7以上が必要です。次のリリースから、[Releases](https://github.com/tokuhirom/piman/releases) に `piman` という1つのファイルとして付きます。
+ターミナルやAIエージェントから使う、小さなコマンドです。1つの実行ファイルだけで動き、ほかに入れるものはありません。アプリがなくても使えます。
+次のリリースから [Releases](https://github.com/tokuhirom/piman/releases) に付きます。Apple SiliconとIntelの両方に対応しています。
 
 ```sh
-curl -fL -o ~/.local/bin/piman https://github.com/tokuhirom/piman/releases/latest/download/piman
-chmod +x ~/.local/bin/piman
+mkdir -p ~/.local/bin
+curl -fsSL https://github.com/tokuhirom/piman/releases/latest/download/piman-cli-macos.tar.gz | tar -xz -C ~/.local/bin
 ```
 
 置き場所は、`PATH` の通ったフォルダならどこでもかまいません。
@@ -73,6 +74,8 @@ UIはHTMLベースで1つだけ作り、保存先を差し替えて使い回し�
 このほか、ローカルでhttpdとして動かし、ブラウザから実ファイルを編集する形も選択肢に入れています。いまは実装しませんが、保存先を足すだけで対応できるようにしてあります。
 
 piman自体は同期機構を持ちません。端末間の同期は、GitやiCloudなどのフォルダ同期に任せます。
+
+アプリとCLIは、同じロックを取ってから書き込みます。エディタやエージェントがファイルを直接書き換えたときは、ロックの代わりに、読んだときから中身が変わっていないかを書き込む直前に確かめます。
 
 ## データ形式
 
@@ -213,7 +216,8 @@ pnpm dev        # 開発サーバー
 pnpm test       # 単体テスト
 pnpm e2e        # ブラウザでのテスト（初回は pnpm exec playwright install chromium が必要）
 pnpm build      # dist/ に静的ファイルを出力
-pnpm build:cli  # dist-cli/piman にCLIを出力
+
+cargo run --manifest-path cli/Cargo.toml -- today  # CLI（Rustが必要）
 
 pnpm tauri dev    # アプリ版の開発（Rustが必要）
 pnpm tauri build  # Mac版アプリとdmgを作る
@@ -229,7 +233,7 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 リリース用のPRのCIは、PRの画面で「Approve and run workflows」を押すと動きます。`test` が通るまでマージできません。
 上がるのは末尾の番号です。変えたいときは、リリース用のPRに `tagpr:minor` か `tagpr:major` のラベルを付けるか、そのPRの `package.json` を書き換えます。
 
-リリースするアプリには、Developer IDの署名とAppleの公証を付けます。GitHubのSecretsに、次の5つが必要です。
+リリースするアプリとCLIには、Developer IDの署名とAppleの公証を付けます。GitHubのSecretsに、次の5つが必要です。
 
 | 名前 | 値 |
 |---|---|
@@ -247,9 +251,10 @@ pnpm tauri build  # Mac版アプリとdmgを作る
 | `src/storage/` | 保存先の抽象と、localStorage、実ファイル（Tauri経由）での実装 |
 | `src/state/` | 編集中の状態、履歴、保存と競合の処理 |
 | `src/ui/` | 画面 |
-| `src/cli/` | CLI。判定や形式は `src/core/` を使う |
 | `public/` | Web版をホーム画面に追加するためのマニフェスト、アイコン、Service Worker |
-| `src-tauri/` | アプリ版の外側。ファイルの読み書きと監視、ウィンドウ、メニュー |
+| `src-tauri/` | アプリ版の外側。ファイルの監視、ウィンドウ、メニュー |
+| `cli/` | CLIと、アプリ版と共有するファイルの読み書き、ロック |
+| `tests/fixtures/` | 画面とCLIの判定がずれないように、両方のテストで使うデータ |
 
 決定したことは [docs/adr/](docs/adr/) に記録しています。
 

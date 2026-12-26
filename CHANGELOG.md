@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.1.1](https://github.com/tokuhirom/piman/compare/v0.1.0...v0.1.1) - 2026-12-26
+- v0.1.0のリリースに合わせて説明を直す by @tokuhirom in https://github.com/tokuhirom/piman/pull/8
+- Web版をホーム画面に追加し、オフラインでも開けるようにする by @tokuhirom in https://github.com/tokuhirom/piman/pull/10
+- スマホでも階層を変えられるようにし、AndroidのEnterに対応する by @tokuhirom in https://github.com/tokuhirom/piman/pull/11
+- リリースするアプリにDeveloper IDの署名と公証を付ける by @tokuhirom in https://github.com/tokuhirom/piman/pull/12
+
 ## [v0.1.0](https://github.com/tokuhirom/piman/commits/v0.1.0) - 2026-12-25
 - READMEとAGENTS.mdを追加 by @tokuhirom in https://github.com/tokuhirom/piman/pull/1
 - Web版のアウトライナーを実装し、GitHub Pagesに公開する by @tokuhirom in https://github.com/tokuhirom/piman/pull/2

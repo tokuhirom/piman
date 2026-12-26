@@ -12,7 +12,17 @@ on:
       - .github/workflows/app.yml
   # リリースのときは release.yml から呼ばれる
   workflow_call:
+    inputs:
+      sign:
+        type: boolean
+        default: false
+  # リリースせずに、署名と公証だけを試せる
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Developer IDで署名し、公証を受ける
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -26,6 +36,24 @@ jobs:
     # Armのランナーは空きが少なく割り当てられないので、Intelを使う。アプリは両方のCPU向けに作る
     runs-on: macos-26-intel
     steps:
+      # 長いビルドのあとで失敗しないように、先に確かめる
+      - name: 署名に使うSecretsがそろっているか確かめる
+        if: inputs.sign
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          missing=0
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_API_PRIVATE_KEY APPLE_API_KEY_ID APPLE_API_ISSUER_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secretsに $name がありません"
+              missing=1
+            fi
+          done
+          exit $missing
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -44,12 +72,44 @@ jobs:
       # 大文字と小文字を区別しないMacのファイルシステムでも確かめる
       - run: cargo test --locked
         working-directory: src-tauri
-      - run: pnpm tauri build --target universal-apple-darwin -- --locked
+      # 依存パッケージのコードが動くビルドには、署名の鍵を渡さない
+      - run: pnpm tauri build --no-bundle --target universal-apple-darwin -- --locked
+      - name: アプリとdmgを作る（アドホック署名）
+        if: ${{ !inputs.sign }}
+        run: pnpm tauri bundle --target universal-apple-darwin
+      - name: アプリとdmgを作る（署名と公証）
+        if: inputs.sign
+        env:
+          # tauri.conf.json のアドホック署名の指定より優先される
+          APPLE_SIGNING_IDENTITY: Developer ID Application
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+        run: |
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$APPLE_API_KEY_PATH"' EXIT
+          (umask 077 && printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$APPLE_API_KEY_PATH")
+          pnpm tauri bundle --target universal-apple-darwin
+          # Tauriが公証を受けるのはアプリだけなので、dmgも受けておく
+          dmg=$(echo src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          xcrun notarytool submit "$dmg" --wait \
+            --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER"
+          xcrun stapler staple "$dmg"
       - name: 署名と対応CPUを確かめる
         run: |
           app=src-tauri/target/universal-apple-darwin/release/bundle/macos/piman.app
           codesign --verify --deep --strict --verbose=2 "$app"
           lipo "$app/Contents/MacOS/piman" -verify_arch arm64 x86_64
+      - name: ダウンロードしたMacで開けるか確かめる
+        if: inputs.sign
+        run: |
+          cd src-tauri/target/universal-apple-darwin/release/bundle
+          xcrun stapler validate macos/piman.app
+          xcrun stapler validate dmg/*.dmg
+          spctl --assess --type execute --verbose=2 macos/piman.app
+          spctl --assess --type open --context context:primary-signature --verbose=2 dmg/*.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: piman-mac

@@ -35,6 +35,9 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/app.yml
+    with:
+      sign: true
+    secrets: inherit
 
   publish:
     needs: [tagpr, build]

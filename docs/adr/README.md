@@ -22,3 +22,5 @@
 | [0012](0012-pwa.md) | Web版をPWAにし、画面は通信を優先して読み込む |
 | [0013](0013-touch-editing.md) | スマホでは操作バーを出し、Enterはbeforeinputでも受け取る |
 | [0014](0014-developer-id-signing.md) | リリースするアプリは、Developer IDで署名して公証を受ける |
+| [0015](0015-cli.md) | CLIはadd、today、checkだけにし、Rustの単体の実行ファイルで配る |
+| [0016](0016-lock.md) | 保存フォルダへの書き込みは、ロックと版の確認で守る |

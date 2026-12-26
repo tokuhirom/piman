@@ -5,6 +5,8 @@ on:
     paths:
       - src/**
       - src-tauri/**
+      - cli/**
+      - tests/fixtures/**
       - index.html
       - package.json
       - pnpm-lock.yaml
@@ -65,13 +67,17 @@ jobs:
       - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: src-tauri
+          workspaces: |
+            src-tauri
+            cli
       - run: pnpm install --frozen-lockfile
       # 画面のファイルがないとRust側をコンパイルできないので、先に作る
       - run: pnpm build
       # 大文字と小文字を区別しないMacのファイルシステムでも確かめる
       - run: cargo test --locked
         working-directory: src-tauri
+      - run: cargo test --locked
+        working-directory: cli
       # 依存パッケージのコードが動くビルドには、署名の鍵を渡さない
       - run: pnpm tauri build --no-bundle --target universal-apple-darwin -- --locked
       - name: アプリとdmgを作る（アドホック署名）
@@ -107,6 +113,51 @@ jobs:
           xcrun stapler validate dmg/*.dmg
           spctl --assess --type execute --verbose=2 macos/piman.app
           spctl --assess --type open --context context:primary-signature --verbose=2 dmg/*.dmg
+      - name: CLIをビルドする
+        run: |
+          mkdir -p dist-cli
+          cargo build --release --locked --manifest-path cli/Cargo.toml \
+            --target aarch64-apple-darwin --target x86_64-apple-darwin
+          lipo -create -output dist-cli/piman cli/target/*-apple-darwin/release/piman
+          lipo dist-cli/piman -verify_arch arm64 x86_64
+          dist-cli/piman --version
+      - name: CLIに署名し、公証を受ける
+        if: inputs.sign
+        env:
+          CERTIFICATES_P12: ${{ secrets.CERTIFICATES_P12 }}
+          CERTIFICATES_P12_PASSWORD: ${{ secrets.CERTIFICATES_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/cli.keychain-db"
+          password=$(uuidgen)
+          trap 'security delete-keychain "$keychain"; rm -f "$RUNNER_TEMP/cli.p12"' EXIT
+          security create-keychain -p "$password" "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$CERTIFICATES_P12" | base64 --decode > "$RUNNER_TEMP/cli.p12"
+          # AESで暗号化された .p12 は、形式を書かないとパスワードが違うと言われて読めない
+          security import "$RUNNER_TEMP/cli.p12" -f pkcs12 -t agg -k "$keychain" \
+            -P "$CERTIFICATES_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          # codesignは、検索の対象に入っているキーチェーンからしか証明書を見つけない
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          codesign --force --options runtime --timestamp --keychain "$keychain" \
+            --identifier io.github.tokuhirom.piman.cli --sign "Developer ID Application" dist-cli/piman
+          codesign --verify --strict --verbose=2 dist-cli/piman
+          # 単体の実行ファイルには公証の結果を埋め込めない。Macが初回の起動時にAppleへ問い合わせる
+          ditto -c -k dist-cli/piman "$RUNNER_TEMP/piman-cli.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/piman-cli.zip" --wait \
+            --apple-id "$APPLE_ID" --password "$APPLE_ID_PASSWORD" --team-id "$APPLE_TEAM_ID" \
+            | tee "$RUNNER_TEMP/notary.log"
+          grep -q 'status: Accepted' "$RUNNER_TEMP/notary.log"
+      # 実行権限を保つために固める
+      - run: tar -czf piman-cli-macos.tar.gz -C dist-cli piman
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: piman-cli
+          path: piman-cli-macos.tar.gz
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: piman-mac
